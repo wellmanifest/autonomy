@@ -12,7 +12,7 @@
     "profile": {
       "id": "wellmanifest.autonomy.profile/subactor-semcod",
       "version": "0.8.1",
-      "digest": "sha256:8ff78f6a8961b5365979257d033c4f2602d4761c83cc0a7542630b0eadec66ac"
+      "digest": "sha256:16fa1a24719dd3d4c9b3cea58e483faee106d77a9bf9bc0f176e97715760f23d"
     }
   },
   "grant": {

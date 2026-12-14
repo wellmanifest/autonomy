@@ -46,17 +46,17 @@
     {
       "path": "schemas/autonomy-manifest.schema.json",
       "role": "normative-source",
-      "digest": "sha256:4e3c0ea244499e323b1562b99dd39568ba8d95fc0c67c01d07178217cf628ad1"
+      "digest": "sha256:36ac5a1a258acd95af9831c20a80f438ed3e10734e9b12028937da5580202ac5"
     },
     {
       "path": "spec/AUTONOMY_STANDARD.md",
       "role": "documentation",
-      "digest": "sha256:af322adc607fa3c7fa455e17f4c59b271b0803cd175d755eb1e21c1089db0643"
+      "digest": "sha256:f975beeb6f2d7d57a91375c6f10f09efbe09f72c8668b7647b28c85b6d79f2b1"
     },
     {
       "path": "profiles/subactor-semcod.profile.json",
       "role": "profile",
-      "digest": "sha256:8ff78f6a8961b5365979257d033c4f2602d4761c83cc0a7542630b0eadec66ac"
+      "digest": "sha256:16fa1a24719dd3d4c9b3cea58e483faee106d77a9bf9bc0f176e97715760f23d"
     },
     {
       "path": "profiles/supervisor-continuation.v1.json",
@@ -101,7 +101,7 @@
     {
       "path": "examples/valid/project.autonomy.json",
       "role": "example",
-      "digest": "sha256:29fb294f213c0b7b1967c079659800d9ec7eda1214363d48cd2f6ff67f7ad6df"
+      "digest": "sha256:9e6456241d1f8714163e517302e72de093f4e5024e3f57d238bdc7968e767fdd"
     },
     {
       "path": "examples/invalid/self-approval.autonomy.json",

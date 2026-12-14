@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from autonomy_boundary_shapes import validate_optional_boundaries
 from autonomy_constants import (
     CONTINUATION,
     DIGEST_RE,
@@ -380,9 +381,16 @@ class ValidatorLivenessShapesMixin:
             "publisherCredentialProtected",
             "llmVerdictAdvisory",
         )
-        if self.closed(boundaries, f"{path}.protectedBoundaries", fields, fields):  # type: ignore[attr-defined]
+        optional_fields = (
+            "dualSourceWakeup",
+            "publicationBusyRetry",
+            "registryDslRefresh",
+        )
+        boundary_path = f"{path}.protectedBoundaries"
+        if self.closed(boundaries, boundary_path, fields, fields + optional_fields):  # type: ignore[attr-defined]
             for field in fields:
-                self.boolean(boundaries[field], f"{path}.protectedBoundaries.{field}", True)  # type: ignore[attr-defined]
+                self.boolean(boundaries[field], f"{boundary_path}.{field}", True)  # type: ignore[attr-defined]
+            validate_optional_boundaries(self, boundaries, boundary_path)
         return True
 
     def profile_binding_shape(self, value: Any, path: str) -> None:

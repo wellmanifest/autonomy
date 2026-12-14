@@ -248,5 +248,49 @@ class AutonomyProfileAndDocumentationTests(unittest.TestCase):
             self.assertIn(expected, standard)
 
 
+
+    def test_section_10_5_registry_dsl_and_dual_wakeup_are_published(self) -> None:
+        standard = (ROOT / "spec" / "AUTONOMY_STANDARD.md").read_text(encoding="utf-8")
+        for expected in (
+            "### 10.5 Dual-source wakeup, retry queuing, and conflict-free publication",
+            "GitHub Actions",
+            "OneDev",
+            "PUBLICATION_REPOSITORY_BUSY",
+            "refresh-direct-pr-registry.sh --repo-root <repo-path>",
+            "project/TICKETS.md",
+        ):
+            self.assertIn(expected, standard)
+        dispatch = next(
+            binding
+            for binding in self.profile["bindings"]
+            if binding["stage"] == "dispatch" and binding["product"] == "subactor/autonom"
+        )
+        self.assertLessEqual(
+            {
+                "declarative-registry-dsl-refresh",
+                "dual-source-reconcile-wakeup",
+                "publication-busy-retry",
+            },
+            set(dispatch["capabilities"]),
+        )
+        self.assertLessEqual(
+            {
+                "repo://subactor/validator-agent/src/validator_agent/policies/direct-pr-registry.rules.dsl",
+                "repo://subactor/validator-agent/scripts/refresh-direct-pr-registry.sh",
+            },
+            set(dispatch["contracts"]),
+        )
+        boundaries = self.profile["protectedBoundaries"]
+        self.assertEqual(
+            ["github-actions", "onedev-local-verify"], boundaries["dualSourceWakeup"]
+        )
+        self.assertEqual(
+            "PUBLICATION_REPOSITORY_BUSY", boundaries["publicationBusyRetry"]["errorCode"]
+        )
+        self.assertTrue(boundaries["publicationBusyRetry"]["preserveExactHead"])
+        self.assertTrue(boundaries["publicationBusyRetry"]["bypassLockForbidden"])
+        self.assertTrue(boundaries["registryDslRefresh"]["enabled"])
+
+
 if __name__ == "__main__":
     unittest.main()

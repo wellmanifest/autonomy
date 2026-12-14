@@ -1,0 +1,106 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-033",
+  "summary": "Add section 10.5 registry DSL, dual-source wakeup, and publication-busy retry to the autonomy standard",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-033/**",
+    "spec/AUTONOMY_STANDARD.md",
+    "profiles/subactor-semcod.profile.json",
+    "examples/dsl-manifest.json",
+    "tests/test_autonomy_profile_docs.py",
+    "schemas/autonomy-manifest.schema.json",
+    "src/autonomy_liveness_shapes.py",
+    "src/autonomy_boundary_shapes.py",
+    "examples/valid/project.autonomy.json"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "22a04550572381a264c25406010bbf04392fed7d",
+    "targetBranch": "main",
+    "outcome": "Section 10.5 and the dispatch binding publish dual-source wakeup, bounded PUBLICATION_REPOSITORY_BUSY retry, and declarative direct-pr-registry refresh without granting merge authority.",
+    "nonGoals": [
+      "Do not change controller runtime behavior or merge authority.",
+      "Do not copy the Validator registry implementation into this standard.",
+      "Do not rewrite the registry JSON by hand."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 40,
+    "budgets": {
+      "maxImplementationFiles": 15,
+      "maxAffectedComponents": 5,
+      "maxPublicInterfaceChanges": 3,
+      "maxRuntimeDependencies": 3
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Publish normative section 10.5, bind the existing Validator registry DSL/refresh contracts and three capabilities on the subactor/autonom dispatch binding, and cover the contract in the profile docs test.",
+      "components": [
+        {
+          "name": "autonomy-standard",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md",
+            "examples/dsl-manifest.json",
+            "examples/valid/project.autonomy.json"
+          ]
+        },
+        {
+          "name": "profile-contract",
+          "paths": [
+            "profiles/subactor-semcod.profile.json",
+            "tests/test_autonomy_profile_docs.py",
+            "project/ticket-033/**"
+          ]
+        },
+        {
+          "name": "autonomy-schema",
+          "paths": [
+            "schemas/autonomy-manifest.schema.json"
+          ]
+        },
+        {
+          "name": "autonomy-checker",
+          "paths": [
+            "src/autonomy_liveness_shapes.py"
+          ]
+        },
+        {
+          "name": "boundary-shapes",
+          "paths": [
+            "src/autonomy_boundary_shapes.py"
+          ]
+        }
+      ],
+      "interfaceChanges": [],
+      "responsibilityChanges": false,
+      "rollback": "Revert section 10.5, the dispatch capability/contract additions, the test, and the manifest digests.",
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      }
+    },
+    "validation": [
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m pytest -q tests/test_autonomy_profile_docs.py"
+        ],
+        "evidence": "The published section and profile docs test pass."
+      }
+    ],
+    "runtimeDependencies": []
+  }
+}
