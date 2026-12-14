@@ -574,6 +574,27 @@ different repository, but they block mutation in that repository until a
 newly authoritative resolution changes `stop` behavior or creates an explicit
 recovery task for branch disposition.
 
+### 10.5 Dual-source wakeup, retry queuing, and conflict-free publication
+
+Autonomous dispatch and publication convergence MUST treat both hosted CI
+(GitHub Actions) and local verification (OneDev) completion signals as
+independent wakeup sources bound to the exact candidate head SHA. A wakeup
+signal accelerates re-evaluation but MUST NOT itself authorize review or merge;
+the controller MUST re-read authoritative check state before advancing.
+
+When publication encounters transient repository contention
+(`PUBLICATION_REPOSITORY_BUSY`), the controller MUST preserve the exact
+candidate head, owner, and lease fencing token and enqueue a bounded retry
+rather than bypassing the publication lock or falling back to personal merge
+credentials.
+
+When repository CI or local verification definitions change, registry metadata
+MUST be refreshed incrementally through a declarative rules DSL binding
+(`refresh-direct-pr-registry.sh --repo-root <repo-path>`) rather than
+hand-maintained repository lists. Parallel pull requests SHOULD avoid
+unnecessary mutations to shared ticket-index files (such as `project/TICKETS.md`)
+to minimize merge conflicts during sequential Validator convergence.
+
 ## 11. Publication requirements
 
 Autonomous merge without per-PR human approval is conforming only when all of the

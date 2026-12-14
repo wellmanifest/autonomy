@@ -62,7 +62,10 @@
         "matrix-child-correlation",
         "late-delivery-deduplication",
         "human-assistance-request",
-        "human-assistance-wait"
+        "human-assistance-wait",
+        "declarative-registry-dsl-refresh",
+        "dual-source-reconcile-wakeup",
+        "publication-busy-retry"
       ],
       "contracts": [
         "repo://subactor/autonom/autonom/pull_request_state.py",
@@ -72,7 +75,9 @@
         "repo://subactor/autonom/systemd/subactor-pr-controller.timer",
         "repo://subactor/validator-agent/config/direct-pr-registry.json",
         "repo://subactor/validator-agent/.github/workflows/validator.yml",
-        "repo://subactor/validator-agent/bin/dispatch-direct-pr.sh"
+        "repo://subactor/validator-agent/bin/dispatch-direct-pr.sh",
+        "repo://subactor/validator-agent/scripts/refresh-direct-pr-registry.sh",
+        "repo://subactor/validator-agent/src/validator_agent/policies/direct-pr-registry.rules.dsl"
       ],
       "restrictions": [
         "at-least-once",
@@ -439,6 +444,16 @@
     "targetOutcomeIsolated": true,
     "validatorPrincipalIndependent": true,
     "publisherCredentialProtected": true,
-    "llmVerdictAdvisory": true
+    "llmVerdictAdvisory": true,
+    "dualSourceWakeup": ["github-actions", "onedev-local-verify"],
+    "publicationBusyRetry": {
+      "errorCode": "PUBLICATION_REPOSITORY_BUSY",
+      "preserveExactHead": true,
+      "bypassLockForbidden": true
+    },
+    "registryDslRefresh": {
+      "enabled": true,
+      "command": "refresh-direct-pr-registry.sh --repo-root <repo-path>"
+    }
   }
 }

@@ -1133,7 +1133,32 @@
             "targetOutcomeIsolated": { "const": true },
             "validatorPrincipalIndependent": { "const": true },
             "publisherCredentialProtected": { "const": true },
-            "llmVerdictAdvisory": { "const": true }
+            "llmVerdictAdvisory": { "const": true },
+            "dualSourceWakeup": {
+              "type": "array",
+              "items": { "enum": ["github-actions", "onedev-local-verify"] },
+              "minItems": 2,
+              "uniqueItems": true
+            },
+            "publicationBusyRetry": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["errorCode", "preserveExactHead", "bypassLockForbidden"],
+              "properties": {
+                "errorCode": { "const": "PUBLICATION_REPOSITORY_BUSY" },
+                "preserveExactHead": { "const": true },
+                "bypassLockForbidden": { "const": true }
+              }
+            },
+            "registryDslRefresh": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "command"],
+              "properties": {
+                "enabled": { "const": true },
+                "command": { "type": "string", "minLength": 1 }
+              }
+            }
           }
         }
       }
