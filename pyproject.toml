@@ -1,6 +1,6 @@
 [project]
 name = "wellmanifest-autonomy"
-version = "0.1.0.dev0"
+version = "0.8.1"
 description = "Wellmanifest standard for governed autonomous software development"
 requires-python = ">=3.11"
 dependencies = []

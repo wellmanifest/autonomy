@@ -1,0 +1,84 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-035",
+  "summary": "Sync pyproject.toml version with VERSION 0.8.1",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "health"
+  },
+  "allowedPaths": [
+    "project/ticket-035/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "pyproject.toml"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "22713951b83f260933b4a3d2dfd1944aceab02b7",
+    "targetBranch": "main",
+    "outcome": "Align pyproject.toml project.version (0.1.0.dev0 -> 0.8.1) with VERSION and autonomy profile 0.8.1, clearing PYTHON-DIST-001.",
+    "nonGoals": [
+      "Do not modify autonomy schema semantics, profiles, or examples.",
+      "Do not touch foreign project/ticket-032/ or .worktrees/ticket-026--adopt-new-project-0-20-162.",
+      "Do not add a LICENSE file without owner confirmation."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 5,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Single-line version synchronization in pyproject.toml matching VERSION and existing 0.8.1 profile/example declarations.",
+      "components": [
+        {
+          "name": "package-metadata",
+          "paths": [
+            "pyproject.toml"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [
+        "Update pyproject.toml project.version from 0.1.0.dev0 to 0.8.1"
+      ],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 src/autonomy_check.py self-test",
+          "python3 -m unittest discover -s tests",
+          "./project/governance-check.sh --actor agent"
+        ],
+        "evidence": "50 tests OK, self-test PASS, governance check PASS"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "wellman check"
+        ],
+        "evidence": "PYTHON-DIST-001 cleared"
+      }
+    ]
+  }
+}
