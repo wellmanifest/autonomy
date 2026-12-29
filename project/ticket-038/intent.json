@@ -1,0 +1,89 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-038",
+  "summary": "Specify autonomous coding ticket admission contract for issue 47",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-038/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/AUTONOMY_STANDARD.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "abb83352b0dff43d52d406dce0de0cc928efe2bf",
+    "targetBranch": "main",
+    "outcome": "Add normative Section 8.1 to spec/AUTONOMY_STANDARD.md defining the autonomous coding ticket admission contract, routing authority, six required fields and owners, UNSUPPORTED_OPERATION and scope rejection, deterministic missing-input reason codes, idempotence, and identity-preserving correction (Closes wellmanifest/autonomy#47).",
+    "nonGoals": [
+      "Do not add schemas, checker code, CLI flags, or conformance fixtures (owned by wellmanifest/autonomy#45).",
+      "Do not alter existing manifest validation behavior.",
+      "Do not modify foreign worktree ticket-026--adopt-new-project-0-20-162."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Deliver the normative specification prerequisite in spec/AUTONOMY_STANDARD.md (single public interface change) ahead of schema and checker implementation in #45.",
+      "components": [
+        {
+          "name": "autonomy-standard-spec",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "spec/AUTONOMY_STANDARD.md: add Section 8.1 normative autonomous coding ticket admission contract"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 src/autonomy_check.py self-test"
+        ],
+        "evidence": "PASS autonomy self-test"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m unittest discover -s tests -p \"test_*.py\" -v"
+        ],
+        "evidence": "Ran 52 tests in 0.248s - OK"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS: passed (0 errors, 0 warnings); wellman check valid=True (0 errors, 2 warnings)"
+      }
+    ]
+  }
+}
