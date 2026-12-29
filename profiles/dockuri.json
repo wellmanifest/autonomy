@@ -1,0 +1,162 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "wellmanifest-autonomy",
+  "repository": "https://github.com/wellmanifest/autonomy",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "validate_autonomy_document",
+      "name": "validate_autonomy_document",
+      "uri": "proc://wellmanifest-autonomy/validate-document/v1",
+      "desc": "Validate an Autonomy manifest/v6 or profile/v6 JSON document fail-closed without mutating state or granting authority.",
+      "effects": ["pure"],
+      "runtimeRef": "src/autonomy_check.py:validate_document",
+      "tags": ["autonomy", "validate", "document"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document"],
+        "properties": {
+          "document": {"type": "object"},
+          "at": {"type": ["string", "null"]},
+          "profile_path": {"type": ["string", "null"]},
+          "path": {"type": "string"}
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {"type": "object"}
+      }
+    },
+    {
+      "id": "load_and_validate_autonomy",
+      "name": "load_and_validate_autonomy",
+      "uri": "proc://wellmanifest-autonomy/load-and-validate/v1",
+      "desc": "Load an Autonomy JSON file strictly and validate it read-only without mutating state or granting authority.",
+      "effects": ["read"],
+      "runtimeRef": "src/autonomy_check.py:load_and_validate",
+      "tags": ["autonomy", "read", "validate"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1},
+          "at": {"type": ["string", "null"]},
+          "profile_path": {"type": ["string", "null"]}
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {"type": "object"}
+      }
+    },
+    {
+      "id": "check_autonomy_human_request",
+      "name": "check_autonomy_human_request",
+      "uri": "proc://wellmanifest-autonomy/check-human-request/v1",
+      "desc": "Validate a supervisor-continuation human-assistance request record fail-closed without granting execution authority.",
+      "effects": ["pure"],
+      "runtimeRef": "src/continuation_check.py:check_human_request",
+      "tags": ["autonomy", "continuation", "human-request"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record"],
+        "properties": {
+          "record": {"type": "object"}
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {"type": "string"}
+      }
+    },
+    {
+      "id": "check_autonomy_human_response",
+      "name": "check_autonomy_human_response",
+      "uri": "proc://wellmanifest-autonomy/check-human-response/v1",
+      "desc": "Validate a human-assistance response against its bound request fail-closed without granting execution authority.",
+      "effects": ["pure"],
+      "runtimeRef": "src/continuation_check.py:check_human_response",
+      "tags": ["autonomy", "continuation", "human-response"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record"],
+        "properties": {
+          "record": {"type": "object"},
+          "request": {"type": ["object", "null"]}
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {"type": "string"}
+      }
+    },
+    {
+      "id": "check_autonomy_decision",
+      "name": "check_autonomy_decision",
+      "uri": "proc://wellmanifest-autonomy/check-decision/v1",
+      "desc": "Check a continuation decision record ensuring capability never implies authority.",
+      "effects": ["pure"],
+      "runtimeRef": "src/continuation_check.py:check_decision",
+      "tags": ["autonomy", "continuation", "decision"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record"],
+        "properties": {
+          "record": {"type": "object"}
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {"type": "string"}
+      }
+    },
+    {
+      "id": "check_autonomy_adoption",
+      "name": "check_autonomy_adoption",
+      "uri": "proc://wellmanifest-autonomy/check-adoption/v1",
+      "desc": "Verify a continuation adoption record distinguishes static conformance from runtime readback.",
+      "effects": ["pure"],
+      "runtimeRef": "src/continuation_check.py:check_adoption",
+      "tags": ["autonomy", "continuation", "adoption"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["record"],
+        "properties": {
+          "record": {"type": "object"}
+        }
+      },
+      "outputSchema": {
+        "type": "array",
+        "items": {"type": "string"}
+      }
+    },
+    {
+      "id": "check_autonomy_fleet",
+      "name": "check_autonomy_fleet",
+      "uri": "proc://wellmanifest-autonomy/check-fleet/v1",
+      "desc": "Verify fleet continuation adoption coverage without hiding missing, duplicate, or unknown consumers.",
+      "effects": ["pure"],
+      "runtimeRef": "src/continuation_check.py:check_fleet",
+      "tags": ["autonomy", "continuation", "fleet"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["expected", "records"],
+        "properties": {
+          "expected": {"type": "array", "items": {"type": "string"}},
+          "records": {"type": "array", "items": {"type": "object"}}
+        }
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}

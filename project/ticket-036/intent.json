@@ -1,0 +1,93 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-036",
+  "summary": "Add read-only DockURI catalog manifest and live invocation tests for Autonomy",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-036/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "profiles/dockuri.json",
+    "tests/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "fec3927c0e966f4135840b3f424abf605e98de51",
+    "targetBranch": "main",
+    "outcome": "Declare closed read-only DockURI catalog manifest profiles/dockuri.json with 7 globally unique read-only/pure operations over src/autonomy_check.py and src/continuation_check.py and verify 7/7 live invocations in tests/test_dockuri_manifest.py without granting execution authority.",
+    "nonGoals": [
+      "Modifying src/*, schemas/*, examples/*, existing profiles/*, or foreign worktrees (ticket-026, project/ticket-032).",
+      "Granting execution, auto-import, approval, or production authority."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add profiles/dockuri.json and tests/test_dockuri_manifest.py under integration-owned profiles/** and tests/** without modifying existing modules.",
+      "components": [
+        {
+          "name": "autonomy-dockuri-catalog",
+          "paths": [
+            "profiles/dockuri.json",
+            "tests/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add profiles/dockuri.json declaring 7 proc://wellmanifest-autonomy/*/v1 URIs."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m json.tool profiles/dockuri.json >/dev/null"
+        ],
+        "evidence": "profiles/dockuri.json"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ruff check tests/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "tests/test_dockuri_manifest.py"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh --actor agent"
+        ],
+        "evidence": "GOV-PASS"
+      }
+    ]
+  }
+}
