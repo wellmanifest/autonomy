@@ -1,0 +1,74 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-037",
+  "summary": "Publish versioned criterion evidence r62-readback.json for manifest-migration-01",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-037/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "docs/evidence/r62-readback.json"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "3bd0f4e306b894540dd088a92efd0bdbeecfc7f6",
+    "targetBranch": "main",
+    "outcome": "Publish versioned criterion evidence docs/evidence/r62-readback.json binding wellmanifest/autonomy/manifest-migration-01#primary:2bc209d0d4119312 to independently reviewed PR #49 with fixture hash pinned to merge commit 22713951b83f260933b4a3d2dfd1944aceab02b7.",
+    "nonGoals": [
+      "Do not grant acceptance, import, or execution authority (production_gate remains HOLD).",
+      "Do not touch foreign project/ticket-032/."
+    ],
+    "complexity": "XS",
+    "estimatedMinutes": 10,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 0,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add a read-only JSON evidence record matching wellmanifest.urg/criterion-evidence-record/v1alpha1.",
+      "components": [
+        {
+          "name": "criterion-evidence",
+          "paths": [
+            "docs/evidence/r62-readback.json"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [
+        "Add docs/evidence/r62-readback.json"
+      ],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "GOV-PASS: passed (0 errors, 0 warnings)"
+      }
+    ]
+  }
+}
