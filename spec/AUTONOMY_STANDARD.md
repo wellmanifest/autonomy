@@ -314,6 +314,108 @@ work, failed independent validation, exhausted budget, repeated failure,
 ambiguous evidence, or unavailable protected authority. It MUST record the stop
 condition instead of reporting completion.
 
+### 8.1 Admission of autonomous coding tickets and deterministic missing-input outcomes
+
+An upstream request source or intake interface (such as Heyasa, a chat boundary,
+or an issue bridge) can receive arbitrary free-text tickets. An autonomous
+coding executor MUST NOT accept unstructured free text, unbounded tasks, or
+untyped routing payloads. Handing unvalidated or ambiguous inputs repeatedly to
+a coding executor causes non-deterministic failure loops.
+
+Before any executor dispatch, task selection, or queue state transition, the
+intake document MUST pass the portable admission contract defined in this
+section. Evaluating an intake document is a pure, non-authoritative check: it
+MUST NOT execute any operation, mutate live ticket state, claim a lease, emit
+external side effects, or grant routing or execution permission.
+
+#### Routing authority and trusted binding
+
+A route is admissible only when both its executor and its operation resolve
+against a trusted registry or an explicit supported-capability declaration
+owned by the integrating control plane. Free-text strings that resemble a route
+or URL, unverified labels, and synthetic payloads without a bound operation
+MUST NOT satisfy routing authority.
+
+#### Required inputs and field owners
+
+For autonomous coding, admission REQUIRES all of the following six inputs:
+
+1. **Stable ticket identity (`ticketId`, `revision`)**: A durable identifier
+   for the task and its revision marker. The original `ticketId` MUST survive
+   correction and resubmission cycles when missing inputs are supplied.
+   Existing field owner: `wellmanifest/ticket-lifecycle`.
+2. **Identifiable target repository (`repository`)**: A target repository
+   identifier in canonical `owner/name` format (`REPOSITORY_RE`).
+   Existing field owner: `wellmanifest/new-project` / `wellmanifest/autonomy`.
+3. **Typed route to a supported executor and operation (`route`)**: A
+   structured object binding an identified supported `executor` (for example,
+   `subactor-coding-agent`, `semcod-planfile`, `heyasa-coding-executor`, or
+   `wellman-coding-agent`) and an explicit supported `operation` bound to that
+   executor in the trusted registry or capability declaration (for example,
+   `code_implementation`, `ticket_execution`, or `autonomous_coding`).
+   Existing field owner: `wellmanifest/autonomy`.
+4. **Goal (`goal`)**: A concrete statement or structured specification of the
+   intended outcome and purpose. Existing field owner: `wellmanifest/goal`.
+5. **Bounded repository scope (`scope`)**: An explicit write boundary listing
+   allowed repository-relative paths or components. Every supplied path MUST be
+   validated; an empty scope, missing scope, whole-repository wildcard (`*`,
+   `**`, `.`, or equivalent), absolute path, or path escaping the repository
+   root (`..`) MUST fail admission. Existing field owner:
+   `wellmanifest/new-project` and `wellmanifest/goal`.
+6. **Observable success criteria (`successCriteria`)**: A non-empty set of
+   verifiable criteria (such as deterministic commands, tests, or assertions)
+   that establish task completion. Existing field owner:
+   `wellmanifest/new-project` and `wellmanifest/goal`.
+
+#### Deterministic decisions and reason codes
+
+When evaluating an intake document, the checker MUST emit a deterministic,
+machine-readable decision:
+
+- `admitted`: all six required inputs are present, valid, bounded, and bound to
+  a trusted executor and supported operation.
+- `needs_input`: one or more required inputs are missing and can be completed
+  by a human or upstream intake orchestrator.
+- `rejected`: an input is malformed, unbounded, escaping, unbound, or targets
+  an unsupported executor or unsupported operation.
+
+Unsupported operations and unbounded or escaping scopes MUST fail admission.
+In particular, supplying an **unknown operation with a known executor** MUST
+fail admission with `UNSUPPORTED_OPERATION`; an unknown executor MUST fail with
+`UNSUPPORTED_EXECUTOR`.
+
+The checker MUST produce stable, machine-readable reason codes from the
+following set together with an explicit `missingFields` list for incomplete
+inputs:
+
+- `MISSING_REPOSITORY`, `INVALID_REPOSITORY`
+- `MISSING_ROUTE`, `INVALID_ROUTE_TYPE`
+- `MISSING_ROUTE_EXECUTOR`, `UNSUPPORTED_EXECUTOR`
+- `MISSING_ROUTE_OPERATION`, `UNSUPPORTED_OPERATION`
+- `SYNTHETIC_PAYLOAD_UNBOUND`
+- `MISSING_GOAL`
+- `MISSING_SCOPE`, `UNBOUNDED_SCOPE`, `ESCAPING_SCOPE`
+- `MISSING_SUCCESS_CRITERIA`
+
+#### Idempotence and identity-preserving correction
+
+- **Duplicate / replay evaluation**: Repeated identical input MUST yield the
+  exact same decision, reason codes, and `missingFields` set without creating a
+  second ticket, duplicate dispatch, or repeated operator notice.
+- **Correction retaining identity**: A corrected revision carrying the same
+  `ticketId` (with an incremented or preserved `revision`) MUST be re-evaluated
+  under the same rules and pass admission once all missing or invalid inputs
+  are resolved, preserving the original ticket identity.
+
+#### Scope boundary and existing manifest preservation
+
+This section is the normative specification prerequisite owned by issue `#47`.
+The companion JSON schema, dependency-free checker, CLI exposure, and
+executable conformance fixtures belong to `#45`. Runtime integration belongs to
+the downstream consumers (`wellmanifest/wellman#123` and `semcod/planfile#477`).
+This specification preserves all existing autonomy manifest schemas, CLI
+commands, and conformance behavior unchanged.
+
 ## 9. Execution liveness and operational proof
 
 Execution correctness, trigger liveness, and end-to-end operational proof are
