@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wellmanifest.com/schemas/autonomous-ticket-intake/v1",
+  "title": "Wellmanifest autonomous coding ticket intake and admission schema",
+  "description": "Portable admission contract for autonomous coding tickets prior to executor dispatch (Section 8.1). Maps required fields to their respective standard owners.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "ticketId",
+    "repository",
+    "route",
+    "goal",
+    "scope",
+    "successCriteria"
+  ],
+  "properties": {
+    "schema": {
+      "description": "Schema identifier for autonomous ticket intake",
+      "enum": [
+        "wellmanifest.autonomy/autonomous-ticket-intake/v1",
+        "wellmanifest.autonomy/ticket-intake/v1"
+      ]
+    },
+    "ticketId": {
+      "description": "Stable task identifier surviving correction and resubmission cycles (owner: wellmanifest/ticket-lifecycle)",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{1,127}$"
+    },
+    "revision": {
+      "description": "Monotonic intake revision number for resubmissions (owner: wellmanifest/ticket-lifecycle)",
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "repository": {
+      "description": "Target repository identifier in canonical owner/name format (owner: wellmanifest/new-project)",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "route": {
+      "description": "Typed route binding a supported executor and registered operation (owner: wellmanifest/autonomy)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executor",
+        "operation"
+      ],
+      "properties": {
+        "executor": {
+          "description": "Identifier of the supported autonomous executor",
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "description": "Registered operation supported by the target executor",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "Optional classification of the route",
+          "type": "string"
+        },
+        "parameters": {
+          "description": "Optional parameters bound to the route",
+          "type": "object"
+        }
+      }
+    },
+    "goal": {
+      "description": "Concrete autonomous task goal and intended outcome (owner: wellmanifest/goal)",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string"
+            },
+            "intent": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "scope": {
+      "description": "Bounded repository-relative write scope (owner: wellmanifest/new-project and wellmanifest/goal)",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allowedPaths"
+          ],
+          "properties": {
+            "allowedPaths": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "forbiddenPaths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "successCriteria": {
+      "description": "Observable and testable success criteria (owner: wellmanifest/new-project and wellmanifest/goal)",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "description"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "command": {
+                "type": "string"
+              },
+              "verification": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "metadata": {
+      "description": "Optional upstream intake metadata",
+      "type": "object"
+    }
+  }
+}

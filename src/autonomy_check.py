@@ -18,6 +18,14 @@ _SRC_DIR = str(Path(__file__).resolve().parent)
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
+from autonomous_ticket_intake import (  # noqa: E402
+    INTAKE_SCHEMAS,
+    IntakeDecision,
+    admit_ticket,
+    load_and_admit_ticket,
+    run_intake_cli,
+    validate_intake_document,
+)
 from autonomy_change_shapes import ValidatorChangeShapesMixin  # noqa: E402
 from autonomy_constants import (  # noqa: E402
     AUTHORITIES,
@@ -124,15 +132,19 @@ __all__ = [
     "SYNTAX",
     "URI_RE",
     "Finding",
+    "IntakeDecision",
     "Validator",
+    "admit_ticket",
     "apply_invalid_case",
     "iter_json_paths",
+    "load_and_admit_ticket",
     "load_and_validate",
     "main",
     "parse_at",
     "render",
     "self_test",
     "validate_document",
+    "validate_intake_document",
 ]
 
 
@@ -329,6 +341,8 @@ def validate_document(
         before = len(validator.findings)
         if validator.profile_shape(document, path) and len(validator.findings) == before:
             validator.profile_semantics(document, path)
+    elif schema in INTAKE_SCHEMAS:
+        return validate_intake_document(document, path=path)
     else:
         validator.add(SYNTAX, f"{path}.schema", "unknown document schema")
     return sorted(
@@ -439,11 +453,18 @@ def main(argv: list[str] | None = None) -> int:
     validate_parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE)
     validate_parser.add_argument("--at", help="evaluate grant activity at an RFC 3339 time")
     validate_parser.add_argument("--format", choices=("text", "json"), default="text")
+    intake_parser = subparsers.add_parser(
+        "intake", help="evaluate autonomous coding ticket admission"
+    )
+    intake_parser.add_argument("paths", nargs="+", type=Path)
+    intake_parser.add_argument("--format", choices=("text", "json"), default="text")
     subparsers.add_parser("self-test", help="run bundled positive and negative conformance cases")
     args = parser.parse_args(argv)
 
     if args.command == "self-test":
         return self_test()
+    if args.command == "intake":
+        return run_intake_cli(args.paths, args.format, iter_json_paths)
 
     try:
         at = parse_at(args.at)

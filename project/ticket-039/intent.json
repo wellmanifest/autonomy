@@ -1,0 +1,104 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-039",
+  "summary": "Implement autonomous coding ticket admission schema, checker, CLI, and tests for issue 45",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-039/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "schemas/autonomous-ticket-intake.schema.json",
+    "src/autonomous_ticket_intake.py",
+    "src/autonomy_check.py",
+    "tests/test_autonomous_ticket_intake.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "a09f7ef4a7b9d29b14b316624cb9209404ffb706",
+    "targetBranch": "main",
+    "outcome": "Publish schemas/autonomous-ticket-intake.schema.json, dependency-free checker src/autonomous_ticket_intake.py, CLI intake subcommand in src/autonomy_check.py, and conformance tests in tests/test_autonomous_ticket_intake.py matching Section 8.1 (#47) and closing wellmanifest/autonomy#45.",
+    "nonGoals": [
+      "Do not modify spec/AUTONOMY_STANDARD.md (already merged in #47 / ticket-038).",
+      "Do not alter existing autonomy manifest validation behavior or conformance fixtures.",
+      "Do not implement Wellman or Planfile runtime queue integration (tracked by wellmanifest/wellman#123 and semcod/planfile#477).",
+      "Do not modify foreign worktree ticket-026--adopt-new-project-0-20-162."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 25,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Implement the portable admission checker as a dependency-free module under src/autonomous_ticket_intake.py paired with closed Draft 2020-12 schema schemas/autonomous-ticket-intake.schema.json (single public interface change) and minimal intake CLI delegation in src/autonomy_check.py (under 500 lines).",
+      "components": [
+        {
+          "name": "autonomous-ticket-intake-schema",
+          "paths": [
+            "schemas/autonomous-ticket-intake.schema.json"
+          ]
+        },
+        {
+          "name": "autonomous-ticket-intake-checker",
+          "paths": [
+            "src/autonomous_ticket_intake.py",
+            "src/autonomy_check.py",
+            "tests/test_autonomous_ticket_intake.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add schemas/autonomous-ticket-intake.schema.json matching Section 8.1 (#47)."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m json.tool schemas/autonomous-ticket-intake.schema.json >/dev/null",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py' -v"
+        ],
+        "evidence": "tests/test_autonomous_ticket_intake.py and existing manifest tests pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "PASS autonomy self-test and clean compileall."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh --actor agent",
+          "PYTHONDONTWRITEBYTECODE=1 wellman check"
+        ],
+        "evidence": "GOV-PASS (0 errors) and wellman check (0 errors)."
+      }
+    ]
+  }
+}
