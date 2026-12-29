@@ -9,6 +9,7 @@ import json
 import re
 import sys
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -151,6 +152,80 @@ class AutonomyDockuriManifestTests(unittest.TestCase):
         fleet = resolved["check_autonomy_fleet"](["example/repo-a"], [])
         self.assertIsInstance(fleet, dict)
         self.assertIs(fleet["ok"], False)
+
+    def test_all_output_schemas_are_closed_and_match_live_shapes(self) -> None:
+        manifest = _load_strict(MANIFEST_PATH)
+        for op in manifest["operations"]:
+            self._assert_closed_output_schema(op["outputSchema"], op["id"])
+
+        autonomy_check = _load_module_from_path("src/autonomy_check.py")
+        continuation_check = _load_module_from_path("src/continuation_check.py")
+
+        doc_findings = autonomy_check.validate_document({"schema": "unknown"})
+        self.assertTrue(doc_findings)
+        for finding in doc_findings:
+            record = asdict(finding)
+            self.assertEqual(set(record), {"code", "path", "message", "severity"})
+            self.assertTrue(record["code"] and record["path"] and record["message"])
+            self.assertIn(record["severity"], {"critical", "error", "warning", "info"})
+
+        invalid_path = ROOT / "examples" / "invalid" / "self-approval.autonomy.json"
+        file_findings = autonomy_check.load_and_validate(invalid_path)
+        self.assertTrue(file_findings)
+        for finding in file_findings:
+            record = asdict(finding)
+            self.assertEqual(set(record), {"code", "path", "message", "severity"})
+            self.assertIn(record["severity"], {"critical", "error", "warning", "info"})
+
+        passing_record = {
+            "repository": "example/repo-a",
+            "applicable": True,
+            "profile": "wellmanifest.autonomy/supervisor-continuation/v1",
+            "revision": "a" * 40,
+            "digest": "sha256:" + "b" * 64,
+            "publishedRevisionVerified": True,
+            "conformancePassed": True,
+            "validationReceiptRef": "receipt://validation/1",
+            "effectCapable": True,
+            "runtimeReadbackVerified": True,
+            "runtimeReceiptRef": "receipt://runtime/1",
+        }
+        for result, expected_ok in (
+            (continuation_check.check_fleet(["example/repo-a"], []), False),
+            (continuation_check.check_fleet(["example/repo-a"], [passing_record]), True),
+        ):
+            self.assertEqual(set(result), {"ok", "expected", "unexpected", "failures"})
+            self.assertIs(result["ok"], expected_ok)
+            self.assertIs(type(result["expected"]), int)
+            self.assertGreaterEqual(result["expected"], 0)
+            self.assertIsInstance(result["unexpected"], list)
+            self.assertTrue(all(isinstance(item, str) for item in result["unexpected"]))
+            self.assertIsInstance(result["failures"], dict)
+            for repo, codes in result["failures"].items():
+                self.assertIsInstance(repo, str)
+                self.assertIsInstance(codes, list)
+                self.assertTrue(all(isinstance(code, str) for code in codes))
+
+    def _assert_closed_output_schema(self, schema: dict, context: str) -> None:
+        self.assertIsInstance(schema, dict, context)
+        schema_type = schema.get("type")
+        if schema_type == "object":
+            props = schema.get("properties")
+            has_properties = isinstance(props, dict) and bool(props)
+            additional = schema.get("additionalProperties")
+            if has_properties:
+                self.assertIs(additional, False, f"{context}: object properties must be closed")
+            else:
+                self.assertIsInstance(
+                    additional, dict, f"{context}: bare object schema is forbidden"
+                )
+                self._assert_closed_output_schema(additional, f"{context}.additionalProperties")
+        elif schema_type == "array":
+            items = schema.get("items")
+            self.assertIsInstance(items, dict, f"{context}: array items schema required")
+            self._assert_closed_output_schema(items, f"{context}.items")
+        else:
+            self.assertIn(schema_type, {"string", "integer", "number", "boolean", "null"}, context)
 
 
 if __name__ == "__main__":

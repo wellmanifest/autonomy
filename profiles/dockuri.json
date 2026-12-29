@@ -26,7 +26,17 @@
       },
       "outputSchema": {
         "type": "array",
-        "items": {"type": "object"}
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "path", "message", "severity"],
+          "properties": {
+            "code": {"type": "string", "minLength": 1},
+            "path": {"type": "string", "minLength": 1},
+            "message": {"type": "string", "minLength": 1},
+            "severity": {"type": "string", "enum": ["critical", "error", "warning", "info"]}
+          }
+        }
       }
     },
     {
@@ -49,7 +59,17 @@
       },
       "outputSchema": {
         "type": "array",
-        "items": {"type": "object"}
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "path", "message", "severity"],
+          "properties": {
+            "code": {"type": "string", "minLength": 1},
+            "path": {"type": "string", "minLength": 1},
+            "message": {"type": "string", "minLength": 1},
+            "severity": {"type": "string", "enum": ["critical", "error", "warning", "info"]}
+          }
+        }
       }
     },
     {
@@ -155,7 +175,21 @@
         }
       },
       "outputSchema": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ok", "expected", "unexpected", "failures"],
+        "properties": {
+          "ok": {"type": "boolean"},
+          "expected": {"type": "integer", "minimum": 0},
+          "unexpected": {"type": "array", "items": {"type": "string"}},
+          "failures": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {"type": "string"}
+            }
+          }
+        }
       }
     }
   ]

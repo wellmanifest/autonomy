@@ -1,0 +1,87 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-041",
+  "summary": "Close typed outputSchema definitions in profiles/dockuri.json",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-041/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "profiles/dockuri.json",
+    "tests/test_dockuri_manifest.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "25f729512fe3b0998735a69f5346681700b0b972",
+    "targetBranch": "main",
+    "outcome": "Replace the 3 remaining non-closed outputSchema definitions (validate_autonomy_document, load_and_validate_autonomy, check_autonomy_fleet) in profiles/dockuri.json with closed Draft-compatible schemas matching live runtime return values, and add manifest + live shape regression tests in tests/test_dockuri_manifest.py.",
+    "nonGoals": [
+      "Do not modify operation IDs, URIs, effects, runtimeRef, or grants_execution_authority: false.",
+      "Do not modify source modules under src/.",
+      "Do not modify foreign worktree ticket-026--adopt-new-project-0-20-162."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 2,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Close Finding array item schemas (code, path, message, severity enum including critical) and check_fleet return object schema (ok, expected, unexpected, failures) directly in profiles/dockuri.json to match src/autonomy_constants.py:Finding and src/continuation_check.py:check_fleet without altering runtime code.",
+      "components": [
+        {
+          "name": "autonomy-dockuri-manifest",
+          "paths": [
+            "profiles/dockuri.json",
+            "tests/test_dockuri_manifest.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Tighten outputSchema on validate_autonomy_document, load_and_validate_autonomy, and check_autonomy_fleet to closed typed schemas."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test"
+        ],
+        "evidence": "All 63 unit tests pass including live Finding and check_fleet shape assertions."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ruff check tests/test_dockuri_manifest.py",
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh --actor agent",
+          "PYTHONDONTWRITEBYTECODE=1 wellman check"
+        ],
+        "evidence": "ruff passes, GOV-PASS (0 errors), and wellman check passes (0 errors)."
+      }
+    ]
+  }
+}
