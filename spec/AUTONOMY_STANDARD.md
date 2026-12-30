@@ -390,13 +390,18 @@ dependency-free checker enforce the same closed structural contract:
   `declares no bounded acceptance; owner input is required`) is matched strictly
   against the entire trimmed, case-folded string value (or object
   `description`). A placeholder criterion yields `needs_input` /
-  `MISSING_SUCCESS_CRITERIA`. A real criterion that merely contains words such
+  `MISSING_SUCCESS_CRITERIA`. The generated waiting notice is a placeholder in
+  its full form too: `Issue '<title>' declares no bounded acceptance[ in
+  <names>]; owner input is required[ before this envelope becomes plannable
+  work.]`. A real criterion that merely contains words such
   as `"TBD"` MUST NOT be rejected as a placeholder.
 - Optional **`consent`**: closed object `{status, grantId?, expiresAt?}` where
   `status` is `valid`, `missing`, `expired`, or `revoked`. `missing` yields
   `needs_input` (`MISSING_CONSENT`); `expired` or `revoked` (including a `valid`
   status whose RFC 3339 `expiresAt` is at or before the evaluation time `at`)
-  yields `rejected` (`EXPIRED_CONSENT` / `REVOKED_CONSENT`).
+  yields `rejected` (`EXPIRED_CONSENT` / `REVOKED_CONSENT`). The `intake` command
+  uses the current UTC time unless `--at` is given. A library caller that omits
+  `at` gets no date comparison and MUST NOT use that result to start work.
 
 #### Deterministic decisions and reason codes
 

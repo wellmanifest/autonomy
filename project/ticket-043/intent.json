@@ -1,0 +1,97 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-043",
+  "summary": "Hold the full waiting notice and consent past its date",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P1",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-043/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/AUTONOMY_STANDARD.md",
+    "src/autonomous_ticket_intake.py",
+    "src/autonomous_ticket_intake_rules.py",
+    "src/autonomy_check.py",
+    "tests/test_autonomous_ticket_intake.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "08d37aac445ef539aa0f2990c851ec10def05a84",
+    "targetBranch": "main",
+    "outcome": "The full generated waiting notice counts as a missing criterion (#59) and the intake command compares consent expiry with the current time (#58).",
+    "nonGoals": [
+      "Do not change the central Planfile queue or a deployed runtime.",
+      "Do not change the schema or the reason codes.",
+      "Do not pin the new revision in Planfile or Wellman here."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Match the notice with one anchored pattern beside the placeholder list, and give the command line the evaluation time that the library already accepts.",
+      "components": [
+        {
+          "name": "autonomous-ticket-intake-contract",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md"
+          ]
+        },
+        {
+          "name": "autonomous-ticket-intake-checker",
+          "paths": [
+            "src/autonomous_ticket_intake_rules.py",
+            "src/autonomous_ticket_intake.py",
+            "src/autonomy_check.py",
+            "tests/test_autonomous_ticket_intake.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Add the optional --at argument to the intake command; the default is the current UTC time.",
+        "Section 8.1 names the full waiting notice as a placeholder."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_autonomous_ticket_intake.py'"
+        ],
+        "evidence": "Both real notice texts are held, and criteria that only mention the words are admitted."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test"
+        ],
+        "evidence": "Past, future and fixed evaluation times give the decision of section 8.1."
+      }
+    ]
+  }
+}

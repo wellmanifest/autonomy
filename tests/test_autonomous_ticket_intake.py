@@ -8,7 +8,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -362,6 +362,11 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
         placeholders = (
             "TBD", "  tbd  ", "do ustalenia", "Do Ustalenia", "pending", "N/A", "none",
             "declares no bounded acceptance; owner input is required",
+            # The two texts that Coding Agent wrote into real tickets.
+            "Issue 'Fix the gate' declares no bounded acceptance; owner input is required "
+            "before this envelope becomes plannable work.",
+            "Issue 'Don't stop' declares no bounded acceptance in a/b.py, c.md and the other "
+            "paths it names; owner input is required before this envelope becomes plannable work.",
         )
         for ph in placeholders:
             with self.subTest(placeholder=ph):
@@ -369,10 +374,18 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
                 self.assertEqual((res.admitted, res.decision), (False, DECISION_NEEDS_INPUT))
                 self.assertEqual(res.reasons, (MISSING_SUCCESS_CRITERIA,))
                 self.assertFalse(res.draft_plan_allowed)
+                as_object = [{"id": "AC-01", "description": ph}]
+                res = admit_ticket({**self.valid_ticket, "successCriteria": as_object})
+                self.assertEqual(res.reasons, (MISSING_SUCCESS_CRITERIA,))
         mixed = ["AC-01: ok", {"id": "AC-02", "description": "TBD"}]
         self.assertIn(MISSING_SUCCESS_CRITERIA, admit_ticket(
             {**self.valid_ticket, "successCriteria": mixed}).reasons)
-        mentions = ["AC-01: reject bare TBD values", {"id": "AC-02", "description": "TBD ok"}]
+        mentions = [
+            "AC-01: reject bare TBD values", {"id": "AC-02", "description": "TBD ok"},
+            "A ticket whose issue declares no bounded acceptance; owner input is required "
+            "is shown as waiting",
+            "The report lists each issue that declares no bounded acceptance",
+        ]
         res_ok = admit_ticket({**self.valid_ticket, "successCriteria": mentions})
         self.assertTrue(res_ok.admitted and res_ok.draft_plan_allowed)
 
@@ -426,6 +439,27 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
             self.assertEqual(r.decision, DECISION_REJECTED)
             self.assertIn(exp, r.reasons)
             self.assertFalse(r.draft_plan_allowed)
+
+    def test_commands_compare_consent_expiry_with_the_time(self) -> None:
+        def run(expires: str, *args: str) -> tuple[int, str]:
+            consent = {"status": "valid", "expiresAt": expires}
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "ticket.json"
+                path.write_text(json.dumps({**self.valid_ticket, "consent": consent}), "utf-8")
+                with redirect_stdout(io.StringIO()) as output:
+                    return autonomy_check_main([*args, str(path)]), output.getvalue()
+
+        day, earlier = "2027-01-02T00:00:00Z", "--at=2027-01-01T00:00:00Z"
+        for expires, args, expected in (
+            ("2020-01-01T00:00:00Z", ("intake",), 1), ("2999-01-01T00:00:00Z", ("intake",), 0),
+            (day, ("intake", earlier), 0), (day, ("intake", f"--at={day}"), 1),
+            (day, ("validate", earlier), 0), (day, ("validate", f"--at={day}"), 1),
+        ):
+            with self.subTest(expires=expires, args=args):
+                code, output = run(expires, *args)
+                self.assertEqual((code, EXPIRED_CONSENT in output), (expected, bool(expected)))
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            run(day, "intake", "--at=tomorrow")
 
     def test_schema_soundness_and_spec_reason_code_parity(self) -> None:
         try:

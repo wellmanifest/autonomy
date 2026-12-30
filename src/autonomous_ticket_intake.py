@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -332,9 +332,11 @@ def admit_ticket(
     )
 
 
-def validate_intake_document(document: Any, path: str = "$") -> list[Finding]:
+def validate_intake_document(
+    document: Any, path: str = "$", *, at: datetime | None = None
+) -> list[Finding]:
     """Adapt intake admission evaluation into standard Finding records."""
-    decision = admit_ticket(document)
+    decision = admit_ticket(document, at=at)
     if decision.admitted:
         return []
     findings: list[Finding] = []
@@ -413,10 +415,14 @@ def run_intake_cli(
     paths: list[Path],
     fmt: str,
     iter_paths_fn: Callable[[list[Path]], Iterable[Path]],
+    *,
+    at: datetime | None = None,
 ) -> int:
+    """Print one decision per path; consent dates are compared with ``at`` or now."""
+    at = at or datetime.now(UTC)
     failed = False
     for path in iter_paths_fn(paths):
-        decision = load_and_admit_ticket(path)
+        decision = load_and_admit_ticket(path, at=at)
         if fmt == "json":
             print(json.dumps(decision.to_dict(), sort_keys=True))
         else:
