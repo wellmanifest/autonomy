@@ -360,6 +360,9 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
     def test_placeholder_criteria_and_non_placeholder_mentions(self) -> None:
         placeholders = (
             "TBD", "  tbd  ", "do ustalenia", "Do Ustalenia", "pending", "N/A", "none",
+            "owner input is required", "Owner input is required.",
+            "owner input is required before this envelope becomes plannable work.",
+            "owner decision is required", "Owner decision is required.",
             "declares no bounded acceptance; owner input is required",
             # The two texts that Coding Agent wrote into real tickets.
             "Issue 'Fix the gate' declares no bounded acceptance; owner input is required "
@@ -379,11 +382,20 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
         mixed = ["AC-01: ok", {"id": "AC-02", "description": "TBD"}]
         self.assertIn(MISSING_SUCCESS_CRITERIA, admit_ticket(
             {**self.valid_ticket, "successCriteria": mixed}).reasons)
+        mixed_owner = admit_ticket(
+            {**self.valid_ticket, "successCriteria": ["AC-01: ok", "owner input is required"]}
+        )
+        self.assertEqual((mixed_owner.admitted, mixed_owner.decision), (False, DECISION_NEEDS_INPUT))
+        self.assertIn(MISSING_SUCCESS_CRITERIA, mixed_owner.reasons)
+        self.assertFalse(mixed_owner.draft_plan_allowed)
         mentions = [
             "AC-01: reject bare TBD values", {"id": "AC-02", "description": "TBD ok"},
             "A ticket whose issue declares no bounded acceptance; owner input is required "
             "is shown as waiting",
             "The report lists each issue that declares no bounded acceptance",
+            "AC-01: reject bare owner input is required placeholders with MISSING_SUCCESS_CRITERIA",
+            "Owner input is required only when budget exceeds 100 EUR, verified by unit tests",
+            "AC-01: verify CLI refuses execution until owner decision is recorded in audit log",
         ]
         res_ok = admit_ticket({**self.valid_ticket, "successCriteria": mentions})
         self.assertTrue(res_ok.admitted and res_ok.draft_plan_allowed)
@@ -415,7 +427,9 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
             Draft202012Validator = None
         if Draft202012Validator is not None:
             sp = ROOT / "schemas" / "autonomous-ticket-intake.schema.json"
-            v = Draft202012Validator(json.loads(sp.read_text(encoding="utf-8")))
+            schema_doc = json.loads(sp.read_text(encoding="utf-8"))
+            Draft202012Validator.check_schema(schema_doc)
+            v = Draft202012Validator(schema_doc)
             vc = {"status": "valid", "grantId": "g-42", "expiresAt": "2027-01-01T00:00:00Z"}
             compact = {
                 "schema": COMPAT_SCHEMA, "ticketId": "PLF-4503", "repository": "semcod/planfile",
@@ -426,6 +440,15 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
             for doc in (self.valid_ticket, {**self.valid_ticket, "consent": vc}, compact):
                 self.assertTrue(admit_ticket(doc).admitted)
                 v.validate(doc)
+            placeholder_doc = {
+                **compact,
+                "successCriteria": ["owner input is required"],
+            }
+            v.validate(placeholder_doc)
+            placeholder_res = admit_ticket(placeholder_doc)
+            self.assertEqual((placeholder_res.admitted, placeholder_res.decision), (False, DECISION_NEEDS_INPUT))
+            self.assertEqual(placeholder_res.reasons, (MISSING_SUCCESS_CRITERIA,))
+            self.assertFalse(placeholder_res.draft_plan_allowed)
             wm = {**self.valid_ticket, "missingInputs": [{"field": "goal", "code": MISSING_GOAL}]}
             v.validate(wm)
             self.assertEqual(admit_ticket(wm).decision, DECISION_NEEDS_INPUT)

@@ -391,15 +391,18 @@ dependency-free checker enforce the same closed structural contract:
   that field also contains content. Unknown fields, unknown codes, or mismatched
   `(field, code)` pairs are rejected (`INVALID_MISSING_INPUTS`).
 - **Placeholder criteria**: a short, versioned list (`TBD`, `to be decided`,
-  `to be determined`, `do ustalenia`, `pending`, `n/a`, `none`, and
+  `to be determined`, `do ustalenia`, `pending`, `n/a`, `none`,
+  `owner input is required`, `owner decision is required`, and
   `declares no bounded acceptance; owner input is required`) is matched strictly
   against the entire trimmed, case-folded string value (or object
   `description`). A placeholder criterion yields `needs_input` /
   `MISSING_SUCCESS_CRITERIA`. The generated waiting notice is a placeholder in
-  its full form too: `Issue '<title>' declares no bounded acceptance[ in
+  its full form (`Issue '<title>' declares no bounded acceptance[ in
   <names>]; owner input is required[ before this envelope becomes plannable
-  work.]`. A real criterion that merely contains words such
-  as `"TBD"` MUST NOT be rejected as a placeholder.
+  work.]`) as well as in its standalone form (`owner (input|decision) is
+  required[ before this envelope becomes plannable work.]`). A real criterion
+  that merely contains words such as `"TBD"` or `"owner input is required"`
+  MUST NOT be rejected as a placeholder.
 - **`consent`**: closed object `{status, grantId?, expiresAt?}` where
   `status` is `valid`, `missing`, `expired`, or `revoked`. An absent `consent`,
   `missing`, and `valid` without a `grantId` all yield
