@@ -127,6 +127,9 @@ FIELD_OWNERSHIP: dict[str, str] = {
     "consent": "wellmanifest/autonomy",
 }
 
+# A draft plan proposes the scope that the consent is then given for.
+DRAFT_PLAN_GAPS = frozenset({MISSING_SCOPE, MISSING_CONSENT})
+
 __all__ = [
     "CANONICAL_SCHEMA",
     "COMPAT_SCHEMA",
@@ -302,8 +305,7 @@ def admit_ticket(
         missing_fields.append("metadata")
     if "missingInputs" in document:
         validate_missing_inputs(document["missingInputs"], reasons, missing_fields)
-    if "consent" in document:
-        validate_consent(document["consent"], reasons, missing_fields, at=at)
+    validate_consent(document.get("consent"), reasons, missing_fields, at=at)
 
     sorted_reasons = tuple(sorted(set(reasons)))
     sorted_missing = tuple(sorted(set(missing_fields)))
@@ -316,7 +318,7 @@ def admit_ticket(
         admitted, decision = False, DECISION_NEEDS_INPUT
 
     draft_plan_allowed = admitted or (
-        decision == DECISION_NEEDS_INPUT and sorted_reasons == (MISSING_SCOPE,)
+        decision == DECISION_NEEDS_INPUT and set(sorted_reasons) <= DRAFT_PLAN_GAPS
     )
     return IntakeDecision(
         admitted=admitted,

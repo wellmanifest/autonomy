@@ -32,4 +32,14 @@ This file indexes governance tickets without taking ownership of
 | **ticket-024** | [`README.md`](./ticket-024/README.md) | - | - | - | - | - |
 | **ticket-025** | [`README.md`](./ticket-025/README.md) | - | - | - | - | - |
 | **ticket-028** | [`README.md`](./ticket-028/README.md) | - | - | - | - | - |
+| **ticket-033** | [`README.md`](./ticket-033/README.md) | - | - | - | - | - |
+| **ticket-034** | [`README.md`](./ticket-034/README.md) | - | - | - | - | - |
+| **ticket-035** | [`README.md`](./ticket-035/README.md) | - | - | - | - | - |
+| **ticket-036** | [`README.md`](./ticket-036/README.md) | - | - | - | - | - |
+| **ticket-037** | [`README.md`](./ticket-037/README.md) | - | - | - | - | - |
+| **ticket-038** | [`README.md`](./ticket-038/README.md) | - | - | - | - | - |
+| **ticket-039** | [`README.md`](./ticket-039/README.md) | - | - | - | - | - |
+| **ticket-041** | [`README.md`](./ticket-041/README.md) | - | - | - | - | - |
+| **ticket-042** | [`README.md`](./ticket-042/README.md) | - | - | - | - | - |
+| **ticket-043** | [`README.md`](./ticket-043/README.md) | - | - | - | - | - |
 <!-- AUTO:TICKET_INDEX:END -->

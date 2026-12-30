@@ -1,0 +1,99 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-044",
+  "summary": "Hold tickets that state no execution consent",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-044/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "schemas/autonomous-ticket-intake.schema.json",
+    "spec/AUTONOMY_STANDARD.md",
+    "src/autonomous_ticket_intake.py",
+    "src/autonomous_ticket_intake_rules.py",
+    "tests/test_autonomous_ticket_consent.py",
+    "tests/test_autonomous_ticket_intake.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "6322818db1dbdfc871f61b9a73f23c10e2deddc6",
+    "targetBranch": "main",
+    "outcome": "A document without consent, or with a valid status that names no grant, is held as MISSING_CONSENT (#61); a draft plan stays possible.",
+    "nonGoals": [
+      "Do not issue, store or verify grants.",
+      "Do not change the central Planfile queue or a deployed runtime.",
+      "Do not pin the new revision in Planfile or Wellman here."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 30,
+    "budgets": {
+      "maxImplementationFiles": 6,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Consent becomes a required input next to scope and criteria. The checker reads the declared grant and the runtime verifies it.",
+      "components": [
+        {
+          "name": "autonomous-ticket-intake-contract",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md",
+            "schemas/autonomous-ticket-intake.schema.json"
+          ]
+        },
+        {
+          "name": "autonomous-ticket-intake-checker",
+          "paths": [
+            "src/autonomous_ticket_intake_rules.py",
+            "src/autonomous_ticket_intake.py",
+            "tests/test_autonomous_ticket_intake.py",
+            "tests/test_autonomous_ticket_consent.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "The intake schema requires consent; a valid status requires grantId.",
+        "draftPlanAllowed is also true when consent is missing, alone or together with scope."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_autonomous_ticket_consent.py'"
+        ],
+        "evidence": "Absent, missing and unnamed consent are held; a named and current one is admitted."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test"
+        ],
+        "evidence": "Schema, checker and section 8.1 agree and the other rules are unchanged."
+      }
+    ]
+  }
+}

@@ -338,7 +338,7 @@ MUST NOT satisfy routing authority.
 
 #### Required inputs and field owners
 
-For autonomous coding, admission REQUIRES all of the following six inputs:
+For autonomous coding, admission REQUIRES all of the following seven inputs:
 
 1. **Stable ticket identity (`ticketId`, `revision`)**: A durable identifier
    for the task and its revision marker. The original `ticketId` MUST survive
@@ -366,6 +366,11 @@ For autonomous coding, admission REQUIRES all of the following six inputs:
    verifiable criteria (such as deterministic commands, tests, or assertions)
    that establish task completion. Existing field owner:
    `wellmanifest/new-project` and `wellmanifest/goal`.
+7. **Consent to execute (`consent`)**: A consent that is valid at the evaluation
+   time and names its grant (`grantId`). It covers one plan and its scope. A
+   label, a trusted issue author or an accepted issue allows intake and a draft
+   plan only; none of them is consent to execute, and a producer MUST NOT derive
+   a `valid` status from them. Field owner: `wellmanifest/autonomy`.
 
 #### Strict schema alignment and optional declarations
 
@@ -395,13 +400,17 @@ dependency-free checker enforce the same closed structural contract:
   <names>]; owner input is required[ before this envelope becomes plannable
   work.]`. A real criterion that merely contains words such
   as `"TBD"` MUST NOT be rejected as a placeholder.
-- Optional **`consent`**: closed object `{status, grantId?, expiresAt?}` where
-  `status` is `valid`, `missing`, `expired`, or `revoked`. `missing` yields
+- **`consent`**: closed object `{status, grantId?, expiresAt?}` where
+  `status` is `valid`, `missing`, `expired`, or `revoked`. An absent `consent`,
+  `missing`, and `valid` without a `grantId` all yield
   `needs_input` (`MISSING_CONSENT`); `expired` or `revoked` (including a `valid`
   status whose RFC 3339 `expiresAt` is at or before the evaluation time `at`)
   yields `rejected` (`EXPIRED_CONSENT` / `REVOKED_CONSENT`). The `intake` command
   uses the current UTC time unless `--at` is given. A library caller that omits
   `at` gets no date comparison and MUST NOT use that result to start work.
+  The checker reads the declared grant; it does not prove that the grant exists
+  or matches the plan. The runtime that starts work MUST verify that, and a
+  changed plan or scope needs a new grant.
 
 #### Deterministic decisions and reason codes
 
@@ -410,7 +419,7 @@ machine-readable decision:
 
 - `admitted`: all required inputs are present, valid, bounded, bound to a
   trusted executor and supported operation, no `missingInputs` are declared, and
-  optional `consent` is valid.
+  `consent` is valid.
 - `needs_input`: one or more required inputs (or `consent` with status
   `missing`) are missing and can be completed by a human or upstream intake
   orchestrator.
@@ -421,10 +430,11 @@ machine-readable decision:
 The decision also emits `draftPlanAllowed`:
 
 - `true` when the document is `admitted`, OR when `decision` is `needs_input`
-  and `MISSING_SCOPE` is the **sole** reason code (allowing a draft plan to
-  propose file scope while execution, claim, and start remain refused).
-- `false` in all other cases (including whenever criteria or consent are
-  missing, invalid, expired, or revoked).
+  and the reason codes are only `MISSING_SCOPE`, only `MISSING_CONSENT`, or both
+  (a draft plan proposes the file scope that the consent is then given for,
+  while execution, claim, and start remain refused).
+- `false` in all other cases (including whenever criteria are missing, or
+  consent is invalid, expired, or revoked).
 
 Unsupported operations and unbounded or escaping scopes MUST fail admission.
 In particular, supplying an **unknown operation with a known executor** MUST
