@@ -374,8 +374,9 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
                 self.assertEqual((res.admitted, res.decision), (False, DECISION_NEEDS_INPUT))
                 self.assertEqual(res.reasons, (MISSING_SUCCESS_CRITERIA,))
                 self.assertFalse(res.draft_plan_allowed)
-                as_object = {"successCriteria": [{"id": "AC-01", "description": ph}]}
-                self.assertEqual(admit_ticket({**self.valid_ticket, **as_object}).reasons, res.reasons)
+                as_object = [{"id": "AC-01", "description": ph}]
+                res = admit_ticket({**self.valid_ticket, "successCriteria": as_object})
+                self.assertEqual(res.reasons, (MISSING_SUCCESS_CRITERIA,))
         mixed = ["AC-01: ok", {"id": "AC-02", "description": "TBD"}]
         self.assertIn(MISSING_SUCCESS_CRITERIA, admit_ticket(
             {**self.valid_ticket, "successCriteria": mixed}).reasons)
@@ -445,16 +446,14 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / "ticket.json"
                 path.write_text(json.dumps({**self.valid_ticket, "consent": consent}), "utf-8")
-                output = io.StringIO()
-                with redirect_stdout(output):
-                    code = autonomy_check_main([*args, str(path)])
-            return code, output.getvalue()
+                with redirect_stdout(io.StringIO()) as output:
+                    return autonomy_check_main([*args, str(path)]), output.getvalue()
 
-        day = "2027-01-02T00:00:00Z"
+        day, earlier = "2027-01-02T00:00:00Z", "--at=2027-01-01T00:00:00Z"
         for expires, args, expected in (
             ("2020-01-01T00:00:00Z", ("intake",), 1), ("2999-01-01T00:00:00Z", ("intake",), 0),
-            (day, ("intake", "--at=2027-01-01T00:00:00Z"), 0), (day, ("intake", f"--at={day}"), 1),
-            (day, ("validate", "--at=2027-01-01T00:00:00Z"), 0), (day, ("validate", f"--at={day}"), 1),
+            (day, ("intake", earlier), 0), (day, ("intake", f"--at={day}"), 1),
+            (day, ("validate", earlier), 0), (day, ("validate", f"--at={day}"), 1),
         ):
             with self.subTest(expires=expires, args=args):
                 code, output = run(expires, *args)
