@@ -1,0 +1,85 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-045",
+  "summary": "Hold standalone owner input placeholder success criteria",
+  "workstream": "integration",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-045/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/AUTONOMY_STANDARD.md",
+    "src/autonomous_ticket_intake_rules.py",
+    "tests/test_autonomous_ticket_intake.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "7858d8812bb4f46acc6c3677f31424e458195f58",
+    "targetBranch": "main",
+    "outcome": "Standalone waiting-notice criteria such as 'owner input is required' and 'owner decision is required' (including optional trailing period and 'before this envelope becomes plannable work.') are held as needs_input / MISSING_SUCCESS_CRITERIA with admitted=false and draftPlanAllowed=false, while real measurable criteria that merely mention those phrases stay admitted.",
+    "nonGoals": [
+      "Do not modify schemas/autonomous-ticket-intake.schema.json (wire-envelope compatibility preserved).",
+      "Do not bump consumer pins in Wellman or Planfile inside this PR.",
+      "Do not change central Planfile queue, deployed runtimes, UR-01, F3, or D1-D3."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 3,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep placeholder matching strictly whole-value (trimmed, case-folded) in PLACEHOLDER_CRITERIA and WAITING_NOTICE_RE so standalone owner input/decision waiting notices fail closed without rejecting measurable criteria that mention those phrases.",
+      "components": [
+        {
+          "name": "autonomous-ticket-intake-contract",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md"
+          ]
+        },
+        {
+          "name": "autonomous-ticket-intake-checker",
+          "paths": [
+            "src/autonomous_ticket_intake_rules.py",
+            "tests/test_autonomous_ticket_intake.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Expand PLACEHOLDER_CRITERIA and WAITING_NOTICE_RE in src/autonomous_ticket_intake_rules.py and document them in spec/AUTONOMY_STANDARD.md section 8.1."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py' -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test"
+        ],
+        "evidence": "Standalone owner input/decision placeholders yield needs_input / MISSING_SUCCESS_CRITERIA with admitted=false and draftPlanAllowed=false; measurable mentions stay admitted."
+      }
+    ]
+  }
+}
