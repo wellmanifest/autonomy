@@ -12,7 +12,8 @@
     "route",
     "goal",
     "scope",
-    "successCriteria"
+    "successCriteria",
+    "consent"
   ],
   "properties": {
     "schema": {
@@ -225,7 +226,7 @@
       }
     },
     "consent": {
-      "description": "Optional execution consent metadata evaluated deterministically before dispatch (owner: wellmanifest/autonomy)",
+      "description": "Consent to execute one plan and scope; an absent consent is missing (owner: wellmanifest/autonomy)",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -249,6 +250,18 @@
           "type": "string",
           "minLength": 1
         }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "valid"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "grantId"
+        ]
       }
     },
     "metadata": {
