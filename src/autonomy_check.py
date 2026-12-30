@@ -342,7 +342,7 @@ def validate_document(
         if validator.profile_shape(document, path) and len(validator.findings) == before:
             validator.profile_semantics(document, path)
     elif schema in INTAKE_SCHEMAS:
-        return validate_intake_document(document, path=path)
+        return validate_intake_document(document, path=path, at=at)
     else:
         validator.add(SYNTAX, f"{path}.schema", "unknown document schema")
     return sorted(
@@ -457,19 +457,22 @@ def main(argv: list[str] | None = None) -> int:
         "intake", help="evaluate autonomous coding ticket admission"
     )
     intake_parser.add_argument("paths", nargs="+", type=Path)
+    intake_parser.add_argument(
+        "--at", help="evaluate consent expiry at an RFC 3339 time (default: now)"
+    )
     intake_parser.add_argument("--format", choices=("text", "json"), default="text")
     subparsers.add_parser("self-test", help="run bundled positive and negative conformance cases")
     args = parser.parse_args(argv)
 
     if args.command == "self-test":
         return self_test()
-    if args.command == "intake":
-        return run_intake_cli(args.paths, args.format, iter_json_paths)
 
     try:
         at = parse_at(args.at)
     except ValueError as error:
         parser.error(str(error))
+    if args.command == "intake":
+        return run_intake_cli(args.paths, args.format, iter_json_paths, at=at)
     failed = False
     for path in iter_json_paths(args.paths):
         findings = load_and_validate(path, at=at, profile_path=args.profile)
