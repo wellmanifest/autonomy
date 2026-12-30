@@ -176,6 +176,81 @@
         ]
       }
     },
+    "missingInputs": {
+      "description": "Producer-declared missing required inputs reusing normative MISSING_* reason codes (owner: wellmanifest/autonomy)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "code"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "ticketId",
+              "repository",
+              "route",
+              "route.executor",
+              "route.operation",
+              "goal",
+              "scope",
+              "successCriteria"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "MISSING_TICKET_ID",
+              "MISSING_REPOSITORY",
+              "MISSING_ROUTE",
+              "MISSING_ROUTE_EXECUTOR",
+              "MISSING_ROUTE_OPERATION",
+              "MISSING_GOAL",
+              "MISSING_SCOPE",
+              "MISSING_SUCCESS_CRITERIA"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "consent": {
+      "description": "Optional execution consent metadata evaluated deterministically before dispatch (owner: wellmanifest/autonomy)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "valid",
+            "missing",
+            "expired",
+            "revoked"
+          ]
+        },
+        "grantId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expiresAt": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "metadata": {
       "description": "Optional upstream intake metadata",
       "type": "object"

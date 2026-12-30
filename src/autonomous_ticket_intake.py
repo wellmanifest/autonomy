@@ -7,9 +7,48 @@ import json
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from autonomous_ticket_intake_rules import (
+    ESCAPING_SCOPE,
+    EXPIRED_CONSENT,
+    INVALID_CONSENT,
+    INVALID_GOAL,
+    INVALID_METADATA,
+    INVALID_MISSING_INPUTS,
+    INVALID_ROUTE_OPERATION,
+    INVALID_ROUTE_TYPE,
+    INVALID_SCOPE,
+    INVALID_SUCCESS_CRITERIA,
+    MISSING_CONSENT,
+    MISSING_GOAL,
+    MISSING_INPUT_FIELD_CODES,
+    MISSING_REPOSITORY,
+    MISSING_ROUTE,
+    MISSING_ROUTE_EXECUTOR,
+    MISSING_ROUTE_OPERATION,
+    MISSING_SCHEMA,
+    MISSING_SCOPE,
+    MISSING_SUCCESS_CRITERIA,
+    MISSING_TICKET_ID,
+    PLACEHOLDER_CRITERIA,
+    REVOKED_CONSENT,
+    ROOT_KEYS,
+    SYNTHETIC_PAYLOAD_UNBOUND,
+    UNBOUNDED_SCOPE,
+    UNKNOWN_FIELD,
+    UNSUPPORTED_EXECUTOR,
+    UNSUPPORTED_OPERATION,
+    check_closed_keys,
+    is_placeholder_criterion,
+    validate_consent,
+    validate_criteria,
+    validate_goal_and_scope,
+    validate_missing_inputs,
+    validate_route,
+)
 from autonomy_constants import (
     POLICY,
     REPOSITORY_RE,
@@ -44,31 +83,17 @@ DECISION_ADMITTED = "admitted"
 DECISION_NEEDS_INPUT = "needs_input"
 DECISION_REJECTED = "rejected"
 
-MISSING_TICKET_ID = "MISSING_TICKET_ID"
 INVALID_TICKET_ID = "INVALID_TICKET_ID"
 INVALID_REVISION = "INVALID_REVISION"
-MISSING_REPOSITORY = "MISSING_REPOSITORY"
 INVALID_REPOSITORY = "INVALID_REPOSITORY"
-MISSING_ROUTE = "MISSING_ROUTE"
-INVALID_ROUTE_TYPE = "INVALID_ROUTE_TYPE"
-MISSING_ROUTE_EXECUTOR = "MISSING_ROUTE_EXECUTOR"
-UNSUPPORTED_EXECUTOR = "UNSUPPORTED_EXECUTOR"
-MISSING_ROUTE_OPERATION = "MISSING_ROUTE_OPERATION"
-INVALID_ROUTE_OPERATION = "INVALID_ROUTE_OPERATION"
-UNSUPPORTED_OPERATION = "UNSUPPORTED_OPERATION"
-SYNTHETIC_PAYLOAD_UNBOUND = "SYNTHETIC_PAYLOAD_UNBOUND"
-MISSING_GOAL = "MISSING_GOAL"
-MISSING_SCOPE = "MISSING_SCOPE"
-UNBOUNDED_SCOPE = "UNBOUNDED_SCOPE"
-ESCAPING_SCOPE = "ESCAPING_SCOPE"
-MISSING_SUCCESS_CRITERIA = "MISSING_SUCCESS_CRITERIA"
-INVALID_SUCCESS_CRITERIA = "INVALID_SUCCESS_CRITERIA"
 INVALID_DOCUMENT_STRUCTURE = "INVALID_DOCUMENT_STRUCTURE"
 UNKNOWN_SCHEMA = "UNKNOWN_SCHEMA"
 
 _REJECTION_REASONS = frozenset({
     INVALID_DOCUMENT_STRUCTURE,
+    MISSING_SCHEMA,
     UNKNOWN_SCHEMA,
+    UNKNOWN_FIELD,
     INVALID_TICKET_ID,
     INVALID_REVISION,
     INVALID_REPOSITORY,
@@ -77,9 +102,16 @@ _REJECTION_REASONS = frozenset({
     INVALID_ROUTE_OPERATION,
     UNSUPPORTED_OPERATION,
     SYNTHETIC_PAYLOAD_UNBOUND,
+    INVALID_GOAL,
+    INVALID_SCOPE,
     UNBOUNDED_SCOPE,
     ESCAPING_SCOPE,
     INVALID_SUCCESS_CRITERIA,
+    INVALID_METADATA,
+    INVALID_MISSING_INPUTS,
+    EXPIRED_CONSENT,
+    REVOKED_CONSENT,
+    INVALID_CONSENT,
 })
 
 FIELD_OWNERSHIP: dict[str, str] = {
@@ -92,7 +124,60 @@ FIELD_OWNERSHIP: dict[str, str] = {
     "goal": "wellmanifest/goal",
     "scope": "wellmanifest/new-project",
     "successCriteria": "wellmanifest/new-project",
+    "consent": "wellmanifest/autonomy",
 }
+
+__all__ = [
+    "CANONICAL_SCHEMA",
+    "COMPAT_SCHEMA",
+    "DECISION_ADMITTED",
+    "DECISION_NEEDS_INPUT",
+    "DECISION_REJECTED",
+    "DEFAULT_SUPPORTED_CAPABILITIES",
+    "DEFAULT_SUPPORTED_EXECUTORS",
+    "DEFAULT_SUPPORTED_OPERATIONS",
+    "ESCAPING_SCOPE",
+    "EXPIRED_CONSENT",
+    "FIELD_OWNERSHIP",
+    "INTAKE_SCHEMAS",
+    "INVALID_CONSENT",
+    "INVALID_DOCUMENT_STRUCTURE",
+    "INVALID_GOAL",
+    "INVALID_METADATA",
+    "INVALID_MISSING_INPUTS",
+    "INVALID_REPOSITORY",
+    "INVALID_REVISION",
+    "INVALID_ROUTE_OPERATION",
+    "INVALID_ROUTE_TYPE",
+    "INVALID_SCOPE",
+    "INVALID_SUCCESS_CRITERIA",
+    "INVALID_TICKET_ID",
+    "MISSING_CONSENT",
+    "MISSING_GOAL",
+    "MISSING_INPUT_FIELD_CODES",
+    "MISSING_REPOSITORY",
+    "MISSING_ROUTE",
+    "MISSING_ROUTE_EXECUTOR",
+    "MISSING_ROUTE_OPERATION",
+    "MISSING_SCHEMA",
+    "MISSING_SCOPE",
+    "MISSING_SUCCESS_CRITERIA",
+    "MISSING_TICKET_ID",
+    "PLACEHOLDER_CRITERIA",
+    "REVOKED_CONSENT",
+    "SYNTHETIC_PAYLOAD_UNBOUND",
+    "UNBOUNDED_SCOPE",
+    "UNKNOWN_FIELD",
+    "UNKNOWN_SCHEMA",
+    "UNSUPPORTED_EXECUTOR",
+    "UNSUPPORTED_OPERATION",
+    "IntakeDecision",
+    "admit_ticket",
+    "is_placeholder_criterion",
+    "load_and_admit_ticket",
+    "run_intake_cli",
+    "validate_intake_document",
+]
 
 
 @dataclass(frozen=True)
@@ -106,6 +191,7 @@ class IntakeDecision:
     field_owners: dict[str, str]
     route: dict[str, Any] | None
     fingerprint: str
+    draft_plan_allowed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -118,6 +204,7 @@ class IntakeDecision:
             "fieldOwners": dict(self.field_owners),
             "route": self.route,
             "fingerprint": self.fingerprint,
+            "draftPlanAllowed": self.draft_plan_allowed,
         }
 
 
@@ -140,83 +227,12 @@ def _resolve_capabilities(
     return dict(DEFAULT_SUPPORTED_CAPABILITIES)
 
 
-def _classify_scope_path(entry: Any) -> str | None:
-    if not isinstance(entry, str):
-        return UNBOUNDED_SCOPE
-    raw = entry.strip()
-    if not raw:
-        return UNBOUNDED_SCOPE
-    if "\x00" in raw:
-        return ESCAPING_SCOPE
-    if raw.startswith(("/", "\\", "~")):
-        return ESCAPING_SCOPE
-    if len(raw) >= 2 and raw[1] == ":" and raw[0].isalpha():
-        return ESCAPING_SCOPE
-    segments = [seg for seg in re.split(r"[/\\]+", raw) if seg != ""]
-    if any(seg == ".." for seg in segments):
-        return ESCAPING_SCOPE
-    norm = raw.replace("\\", "/")
-    while norm.startswith("./"):
-        norm = norm[2:]
-    norm = norm.rstrip("/")
-    if norm in {"", ".", "*", "**", "**/*"}:
-        return UNBOUNDED_SCOPE
-    if norm.startswith("**/"):
-        return UNBOUNDED_SCOPE
-    return None
-
-
-def _validate_path_list(
-    paths: Any,
-    reasons: list[str],
-    missing_fields: list[str],
-    *,
-    allow_empty: bool = False,
-) -> None:
-    if not isinstance(paths, list):
-        reasons.append(UNBOUNDED_SCOPE)
-        missing_fields.append("scope")
-        return
-    if not paths:
-        if not allow_empty:
-            reasons.append(MISSING_SCOPE)
-            missing_fields.append("scope")
-        return
-    saw_issue = False
-    for entry in paths:
-        issue = _classify_scope_path(entry)
-        if issue is not None:
-            reasons.append(issue)
-            saw_issue = True
-    if saw_issue:
-        missing_fields.append("scope")
-
-
-def _is_valid_criterion(item: Any) -> bool:
-    if isinstance(item, str):
-        return bool(item.strip())
-    if isinstance(item, dict):
-        cid = item.get("id")
-        desc = item.get("description")
-        return (
-            isinstance(cid, str)
-            and bool(cid.strip())
-            and isinstance(desc, str)
-            and bool(desc.strip())
-        )
-    return False
-
-
-def _add_unique(items: list[str], value: str) -> None:
-    if value not in items:
-        items.append(value)
-
-
 def admit_ticket(
     document: Any,
     *,
     supported_executors: frozenset[str] | set[str] | None = None,
     supported_capabilities: Mapping[str, Iterable[str]] | None = None,
+    at: datetime | None = None,
 ) -> IntakeDecision:
     """Evaluate an autonomous coding ticket intake document without side effects."""
     fingerprint = _compute_fingerprint(document)
@@ -233,147 +249,75 @@ def admit_ticket(
             field_owners={"document": "wellmanifest/autonomy"},
             route=None,
             fingerprint=fingerprint,
+            draft_plan_allowed=False,
         )
 
     reasons: list[str] = []
     missing_fields: list[str] = []
+    check_closed_keys(document, ROOT_KEYS, reasons)
 
     schema = document.get("schema")
-    if schema is not None and schema not in INTAKE_SCHEMAS:
+    if (
+        "schema" not in document
+        or schema is None
+        or (isinstance(schema, str) and not schema.strip())
+    ):
+        reasons.append(MISSING_SCHEMA)
+        missing_fields.append("schema")
+    elif not isinstance(schema, str) or schema not in INTAKE_SCHEMAS:
         reasons.append(UNKNOWN_SCHEMA)
 
-    raw_tid = document.get("ticketId") or document.get("ticket_id") or document.get("ticket")
+    raw_tid = document.get("ticketId")
     ticket_id: str | None = None
     if raw_tid is None or (isinstance(raw_tid, str) and not raw_tid.strip()):
         reasons.append(MISSING_TICKET_ID)
         missing_fields.append("ticketId")
-    elif not isinstance(raw_tid, str) or not TICKET_ID_RE.fullmatch(raw_tid.strip()):
+    elif not isinstance(raw_tid, str) or not TICKET_ID_RE.fullmatch(raw_tid):
         reasons.append(INVALID_TICKET_ID)
     else:
-        ticket_id = raw_tid.strip()
+        ticket_id = raw_tid
 
-    if "revision" not in document:
-        revision = 1
-    else:
+    revision = 1
+    if "revision" in document:
         raw_revision = document.get("revision")
         if type(raw_revision) is int and raw_revision >= 1:
             revision = raw_revision
         else:
-            revision = 1
             reasons.append(INVALID_REVISION)
 
     raw_repo = document.get("repository")
     if raw_repo is None or (isinstance(raw_repo, str) and not raw_repo.strip()):
         reasons.append(MISSING_REPOSITORY)
         missing_fields.append("repository")
-    elif not isinstance(raw_repo, str) or not REPOSITORY_RE.fullmatch(raw_repo.strip()):
+    elif not isinstance(raw_repo, str) or not REPOSITORY_RE.fullmatch(raw_repo):
         reasons.append(INVALID_REPOSITORY)
         missing_fields.append("repository")
 
-    raw_route = document.get("route")
-    route_obj: dict[str, Any] | None = None
-    if raw_route is None:
-        reasons.append(MISSING_ROUTE)
-        missing_fields.append("route")
-    elif isinstance(raw_route, str):
-        reasons.append(INVALID_ROUTE_TYPE)
-        if "://" in raw_route or "/" in raw_route or ":" in raw_route:
-            reasons.append(SYNTHETIC_PAYLOAD_UNBOUND)
-        missing_fields.append("route")
-    elif not isinstance(raw_route, dict):
-        reasons.append(INVALID_ROUTE_TYPE)
-        missing_fields.append("route")
-    else:
-        route_obj = dict(raw_route)
-        if "parameters" in raw_route and not isinstance(raw_route["parameters"], dict):
-            reasons.append(INVALID_ROUTE_TYPE)
+    route_obj = validate_route(document.get("route"), capabilities, reasons, missing_fields)
+    validate_goal_and_scope(document, reasons, missing_fields)
+    validate_criteria(document.get("successCriteria"), reasons, missing_fields)
 
-        executor = raw_route.get("executor")
-        exec_name: str | None = None
-        if executor is None or (isinstance(executor, str) and not executor.strip()):
-            reasons.append(MISSING_ROUTE_EXECUTOR)
-            missing_fields.append("route.executor")
-        elif not isinstance(executor, str) or executor.strip() not in capabilities:
-            reasons.append(UNSUPPORTED_EXECUTOR)
-            missing_fields.append("route.executor")
-        else:
-            exec_name = executor.strip()
-
-        operation = raw_route.get("operation")
-        if operation is None:
-            reasons.append(MISSING_ROUTE_OPERATION)
-            reasons.append(SYNTHETIC_PAYLOAD_UNBOUND)
-            missing_fields.append("route.operation")
-        elif not isinstance(operation, str) or not operation.strip():
-            reasons.append(INVALID_ROUTE_OPERATION)
-            missing_fields.append("route.operation")
-        elif exec_name is not None and operation.strip() not in capabilities[exec_name]:
-            reasons.append(UNSUPPORTED_OPERATION)
-            missing_fields.append("route.operation")
-
-    raw_goal = document.get("goal")
-    if isinstance(raw_goal, str):
-        if not raw_goal.strip():
-            reasons.append(MISSING_GOAL)
-            missing_fields.append("goal")
-    elif isinstance(raw_goal, dict):
-        title = raw_goal.get("title") or raw_goal.get("intent") or raw_goal.get("description")
-        if not isinstance(title, str) or not title.strip():
-            reasons.append(MISSING_GOAL)
-            missing_fields.append("goal")
-    else:
-        reasons.append(MISSING_GOAL)
-        missing_fields.append("goal")
-
-    raw_scope = document.get("scope") if "scope" in document else document.get("allowedPaths")
-    if raw_scope is None:
-        reasons.append(MISSING_SCOPE)
-        missing_fields.append("scope")
-    elif isinstance(raw_scope, list):
-        _validate_path_list(raw_scope, reasons, missing_fields)
-    elif isinstance(raw_scope, dict):
-        allowed = (
-            raw_scope.get("allowedPaths")
-            if "allowedPaths" in raw_scope
-            else raw_scope.get("paths")
-        )
-        _validate_path_list(allowed, reasons, missing_fields)
-        if "forbiddenPaths" in raw_scope:
-            _validate_path_list(
-                raw_scope["forbiddenPaths"], reasons, missing_fields, allow_empty=True
-            )
-    else:
-        reasons.append(MISSING_SCOPE)
-        missing_fields.append("scope")
-
-    raw_criteria = (
-        document.get("successCriteria")
-        if "successCriteria" in document
-        else document.get("acceptanceCriteria")
-    )
-    if not isinstance(raw_criteria, list) or not raw_criteria:
-        reasons.append(MISSING_SUCCESS_CRITERIA)
-        missing_fields.append("successCriteria")
-    elif not all(_is_valid_criterion(item) for item in raw_criteria):
-        reasons.append(INVALID_SUCCESS_CRITERIA)
-        missing_fields.append("successCriteria")
+    if "metadata" in document and not isinstance(document["metadata"], dict):
+        reasons.append(INVALID_METADATA)
+        missing_fields.append("metadata")
+    if "missingInputs" in document:
+        validate_missing_inputs(document["missingInputs"], reasons, missing_fields)
+    if "consent" in document:
+        validate_consent(document["consent"], reasons, missing_fields, at=at)
 
     sorted_reasons = tuple(sorted(set(reasons)))
-    unique_missing: list[str] = []
-    for field in missing_fields:
-        _add_unique(unique_missing, field)
-    sorted_missing = tuple(sorted(unique_missing))
+    sorted_missing = tuple(sorted(set(missing_fields)))
 
     if not sorted_reasons:
-        admitted = True
-        decision = DECISION_ADMITTED
+        admitted, decision = True, DECISION_ADMITTED
     elif any(reason in _REJECTION_REASONS for reason in sorted_reasons):
-        admitted = False
-        decision = DECISION_REJECTED
+        admitted, decision = False, DECISION_REJECTED
     else:
-        admitted = False
-        decision = DECISION_NEEDS_INPUT
+        admitted, decision = False, DECISION_NEEDS_INPUT
 
+    draft_plan_allowed = admitted or (
+        decision == DECISION_NEEDS_INPUT and sorted_reasons == (MISSING_SCOPE,)
+    )
     return IntakeDecision(
         admitted=admitted,
         ticket_id=ticket_id,
@@ -384,6 +328,7 @@ def admit_ticket(
         field_owners=dict(FIELD_OWNERSHIP),
         route=route_obj,
         fingerprint=fingerprint,
+        draft_plan_allowed=draft_plan_allowed,
     )
 
 
@@ -411,7 +356,17 @@ def validate_intake_document(document: Any, path: str = "$") -> list[Finding]:
             field_path = f"{path}.revision"
         elif "SCHEMA" in reason:
             field_path = f"{path}.schema"
-        code = SYNTAX if reason in {INVALID_DOCUMENT_STRUCTURE, UNKNOWN_SCHEMA} else POLICY
+        elif "METADATA" in reason:
+            field_path = f"{path}.metadata"
+        elif "MISSING_INPUTS" in reason:
+            field_path = f"{path}.missingInputs"
+        elif "CONSENT" in reason:
+            field_path = f"{path}.consent"
+        code = (
+            SYNTAX
+            if reason in {INVALID_DOCUMENT_STRUCTURE, MISSING_SCHEMA, UNKNOWN_SCHEMA, UNKNOWN_FIELD}
+            else POLICY
+        )
         findings.append(
             Finding(
                 code=code,
@@ -428,6 +383,7 @@ def load_and_admit_ticket(
     *,
     supported_executors: frozenset[str] | set[str] | None = None,
     supported_capabilities: Mapping[str, Iterable[str]] | None = None,
+    at: datetime | None = None,
 ) -> IntakeDecision:
     p = Path(path)
     try:
@@ -443,11 +399,13 @@ def load_and_admit_ticket(
             field_owners={"document": "wellmanifest/autonomy"},
             route=None,
             fingerprint=_compute_fingerprint(str(err)),
+            draft_plan_allowed=False,
         )
     return admit_ticket(
         doc,
         supported_executors=supported_executors,
         supported_capabilities=supported_capabilities,
+        at=at,
     )
 
 

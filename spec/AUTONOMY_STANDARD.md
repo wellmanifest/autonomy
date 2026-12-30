@@ -367,17 +367,59 @@ For autonomous coding, admission REQUIRES all of the following six inputs:
    that establish task completion. Existing field owner:
    `wellmanifest/new-project` and `wellmanifest/goal`.
 
+#### Strict schema alignment and optional declarations
+
+The JSON schema (`schemas/autonomous-ticket-intake.schema.json`) and the
+dependency-free checker enforce the same closed structural contract:
+
+- `schema` is required and MUST match an admitted intake schema identifier.
+- Unknown fields are rejected at root and nested closed objects (`UNKNOWN_FIELD`).
+- Silent input aliases (`ticket_id`, `ticket`, root `allowedPaths`,
+  `scope.paths`, `acceptanceCriteria`, or a `goal` object missing `title`) are
+  NOT accepted by the checker. Upstream alias translation belongs exclusively to
+  a reviewed ApiFit mapping stage before admission runs.
+- `ticketId` and `repository` are validated strictly against their patterns
+  without silently stripping surrounding whitespace.
+- Optional **`missingInputs`**: producers declare missing required inputs as
+  objects `{field, code, owner?, reason?}` reusing the normative `MISSING_*`
+  reason codes. A field listed in `missingInputs` yields `needs_input` even if
+  that field also contains content. Unknown fields, unknown codes, or mismatched
+  `(field, code)` pairs are rejected (`INVALID_MISSING_INPUTS`).
+- **Placeholder criteria**: a short, versioned list (`TBD`, `to be decided`,
+  `to be determined`, `do ustalenia`, `pending`, `n/a`, `none`, and
+  `declares no bounded acceptance; owner input is required`) is matched strictly
+  against the entire trimmed, case-folded string value (or object
+  `description`). A placeholder criterion yields `needs_input` /
+  `MISSING_SUCCESS_CRITERIA`. A real criterion that merely contains words such
+  as `"TBD"` MUST NOT be rejected as a placeholder.
+- Optional **`consent`**: closed object `{status, grantId?, expiresAt?}` where
+  `status` is `valid`, `missing`, `expired`, or `revoked`. `missing` yields
+  `needs_input` (`MISSING_CONSENT`); `expired` or `revoked` (including a `valid`
+  status whose RFC 3339 `expiresAt` is at or before the evaluation time `at`)
+  yields `rejected` (`EXPIRED_CONSENT` / `REVOKED_CONSENT`).
+
 #### Deterministic decisions and reason codes
 
 When evaluating an intake document, the checker MUST emit a deterministic,
 machine-readable decision:
 
-- `admitted`: all six required inputs are present, valid, bounded, and bound to
-  a trusted executor and supported operation.
-- `needs_input`: one or more required inputs are missing and can be completed
-  by a human or upstream intake orchestrator.
-- `rejected`: an input is malformed, unbounded, escaping, unbound, or targets
-  an unsupported executor or unsupported operation.
+- `admitted`: all required inputs are present, valid, bounded, bound to a
+  trusted executor and supported operation, no `missingInputs` are declared, and
+  optional `consent` is valid.
+- `needs_input`: one or more required inputs (or `consent` with status
+  `missing`) are missing and can be completed by a human or upstream intake
+  orchestrator.
+- `rejected`: an input is malformed, unknown, unbounded, escaping, unbound,
+  targets an unsupported executor or operation, or carries expired/revoked
+  consent.
+
+The decision also emits `draftPlanAllowed`:
+
+- `true` when the document is `admitted`, OR when `decision` is `needs_input`
+  and `MISSING_SCOPE` is the **sole** reason code (allowing a draft plan to
+  propose file scope while execution, claim, and start remain refused).
+- `false` in all other cases (including whenever criteria or consent are
+  missing, invalid, expired, or revoked).
 
 Unsupported operations and unbounded or escaping scopes MUST fail admission.
 In particular, supplying an **unknown operation with a known executor** MUST
@@ -385,17 +427,23 @@ fail admission with `UNSUPPORTED_OPERATION`; an unknown executor MUST fail with
 `UNSUPPORTED_EXECUTOR`.
 
 The checker MUST produce stable, machine-readable reason codes from the
-following set together with an explicit `missingFields` list for incomplete
-inputs:
+following complete set together with an explicit `missingFields` list for
+incomplete inputs:
 
+- `INVALID_DOCUMENT_STRUCTURE`, `UNKNOWN_FIELD`
+- `MISSING_SCHEMA`, `UNKNOWN_SCHEMA`
+- `MISSING_TICKET_ID`, `INVALID_TICKET_ID`, `INVALID_REVISION`
 - `MISSING_REPOSITORY`, `INVALID_REPOSITORY`
 - `MISSING_ROUTE`, `INVALID_ROUTE_TYPE`
 - `MISSING_ROUTE_EXECUTOR`, `UNSUPPORTED_EXECUTOR`
-- `MISSING_ROUTE_OPERATION`, `UNSUPPORTED_OPERATION`
+- `MISSING_ROUTE_OPERATION`, `INVALID_ROUTE_OPERATION`, `UNSUPPORTED_OPERATION`
 - `SYNTHETIC_PAYLOAD_UNBOUND`
-- `MISSING_GOAL`
-- `MISSING_SCOPE`, `UNBOUNDED_SCOPE`, `ESCAPING_SCOPE`
-- `MISSING_SUCCESS_CRITERIA`
+- `MISSING_GOAL`, `INVALID_GOAL`
+- `MISSING_SCOPE`, `INVALID_SCOPE`, `UNBOUNDED_SCOPE`, `ESCAPING_SCOPE`
+- `MISSING_SUCCESS_CRITERIA`, `INVALID_SUCCESS_CRITERIA`
+- `INVALID_METADATA`
+- `INVALID_MISSING_INPUTS`
+- `MISSING_CONSENT`, `EXPIRED_CONSENT`, `REVOKED_CONSENT`, `INVALID_CONSENT`
 
 #### Idempotence and identity-preserving correction
 

@@ -1,0 +1,114 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-042",
+  "summary": "Align autonomous ticket intake schema, checker, spec section 8.1, and owner #56 rules",
+  "workstream": "integration",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P0",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-042/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/AUTONOMY_STANDARD.md",
+    "schemas/autonomous-ticket-intake.schema.json",
+    "src/autonomous_ticket_intake_rules.py",
+    "src/autonomous_ticket_intake.py",
+    "tests/test_autonomous_ticket_intake.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "f03adbdb0f440c678ac1a98add654e8ee7276e85",
+    "targetBranch": "main",
+    "outcome": "Align schemas/autonomous-ticket-intake.schema.json, src/autonomous_ticket_intake.py, new dependency-free helper src/autonomous_ticket_intake_rules.py, spec/AUTONOMY_STANDARD.md section 8.1, and tests/test_autonomous_ticket_intake.py to close F4 schema-vs-checker divergences and implement wellmanifest/autonomy#56 owner decisions (comments #3-#5).",
+    "nonGoals": [
+      "Do not roll out rules to central Planfile queue or mutate deployed runtimes.",
+      "Do not alter existing autonomy manifest or profile validation behavior.",
+      "Do not modify foreign worktree ticket-026--adopt-new-project-0-20-162.",
+      "Do not add runtime dependencies."
+    ],
+    "complexity": "M",
+    "estimatedMinutes": 35,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 2,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep the checker pure stdlib split into src/autonomous_ticket_intake.py and src/autonomous_ticket_intake_rules.py (both under 500 lines), paired with closed Draft 2020-12 schema schemas/autonomous-ticket-intake.schema.json and updated normative Section 8.1 in spec/AUTONOMY_STANDARD.md (2 public interface changes).",
+      "components": [
+        {
+          "name": "autonomous-ticket-intake-contract",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md",
+            "schemas/autonomous-ticket-intake.schema.json"
+          ]
+        },
+        {
+          "name": "autonomous-ticket-intake-checker",
+          "paths": [
+            "src/autonomous_ticket_intake_rules.py",
+            "src/autonomous_ticket_intake.py",
+            "tests/test_autonomous_ticket_intake.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Extend schemas/autonomous-ticket-intake.schema.json with optional closed missingInputs and consent properties.",
+        "Update spec/AUTONOMY_STANDARD.md section 8.1 with complete reason codes, missingInputs, placeholder rules, consent, and draftPlanAllowed."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m json.tool schemas/autonomous-ticket-intake.schema.json >/dev/null",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py' -v"
+        ],
+        "evidence": "Schema parses cleanly and all unit tests including Draft 2020-12 soundness checks pass."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_autonomous_ticket_intake -v"
+        ],
+        "evidence": "All F4 divergence cases and all 9 #56 comment #5 qualification cases pass."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "Spec-to-code reason-code parity test, self-test, and compileall pass."
+      },
+      {
+        "criterion": "AC-04",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 ./project/governance-check.sh --actor agent",
+          "PYTHONDONTWRITEBYTECODE=1 wellman check"
+        ],
+        "evidence": "GOV-PASS (0 errors) and wellman check (0 errors)."
+      }
+    ]
+  }
+}

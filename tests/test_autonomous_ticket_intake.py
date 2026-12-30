@@ -9,12 +9,14 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import UTC, datetime
 from pathlib import Path
 
 SRC_DIR = str(Path(__file__).resolve().parents[1] / "src")
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
+import autonomous_ticket_intake as intake_mod  # noqa: E402
 from autonomous_ticket_intake import (  # noqa: E402
     CANONICAL_SCHEMA,
     COMPAT_SCHEMA,
@@ -22,24 +24,34 @@ from autonomous_ticket_intake import (  # noqa: E402
     DECISION_NEEDS_INPUT,
     DECISION_REJECTED,
     ESCAPING_SCOPE,
+    EXPIRED_CONSENT,
     FIELD_OWNERSHIP,
+    INVALID_CONSENT,
     INVALID_DOCUMENT_STRUCTURE,
+    INVALID_GOAL,
+    INVALID_METADATA,
+    INVALID_MISSING_INPUTS,
     INVALID_REPOSITORY,
     INVALID_REVISION,
     INVALID_ROUTE_OPERATION,
     INVALID_ROUTE_TYPE,
+    INVALID_SCOPE,
     INVALID_SUCCESS_CRITERIA,
     INVALID_TICKET_ID,
+    MISSING_CONSENT,
     MISSING_GOAL,
     MISSING_REPOSITORY,
     MISSING_ROUTE,
     MISSING_ROUTE_EXECUTOR,
     MISSING_ROUTE_OPERATION,
+    MISSING_SCHEMA,
     MISSING_SCOPE,
     MISSING_SUCCESS_CRITERIA,
     MISSING_TICKET_ID,
+    REVOKED_CONSENT,
     SYNTHETIC_PAYLOAD_UNBOUND,
     UNBOUNDED_SCOPE,
+    UNKNOWN_FIELD,
     UNKNOWN_SCHEMA,
     UNSUPPORTED_EXECUTOR,
     UNSUPPORTED_OPERATION,
@@ -299,6 +311,154 @@ class AutonomousTicketIntakeTests(unittest.TestCase):
         doc = copy.deepcopy(self.valid_ticket)
         doc["route"] = {"operation": "code_implementation"}
         self.assertIn(MISSING_ROUTE_EXECUTOR, admit_ticket(doc).reasons)
+
+    def test_f4_strict_schema_alignment_rejects_aliases_and_unknown_fields(self) -> None:
+        no_schema = {k: v for k, v in self.valid_ticket.items() if k != "schema"}
+        res = admit_ticket(no_schema)
+        self.assertEqual((res.decision, res.missing_fields), (DECISION_REJECTED, ("schema",)))
+        self.assertIn(MISSING_SCHEMA, res.reasons)
+        replaces = [
+            ("ticketId", "ticket_id", "PLF-4501"), ("ticketId", "ticket", "PLF-4501"),
+            ("successCriteria", "acceptanceCriteria", ["ok"]),
+            ("scope", "allowedPaths", ["src/a.py"]),
+        ]
+        for old_k, new_k, val in replaces:
+            with self.subTest(case=new_k):
+                doc = {k: v for k, v in self.valid_ticket.items() if k != old_k}
+                doc[new_k] = val
+                self.assertIn(UNKNOWN_FIELD, admit_ticket(doc).reasons)
+        direct_cases = [
+            ("scope_paths", ("scope", {"paths": ["src/a.py"]}), UNKNOWN_FIELD, DECISION_REJECTED),
+            ("root_unknown", ("unexpected", True), UNKNOWN_FIELD, DECISION_REJECTED),
+            ("goal_no_title", ("goal", {"intent": "x"}), MISSING_GOAL, DECISION_NEEDS_INPUT),
+            ("bad_metadata", ("metadata", ["bad"]), INVALID_METADATA, DECISION_REJECTED),
+            ("non_str_goal", ("goal", 123), INVALID_GOAL, DECISION_REJECTED),
+            ("str_scope", ("scope", "src/a.py"), INVALID_SCOPE, DECISION_REJECTED),
+            ("pad_tid", ("ticketId", " PLF-4501 "), INVALID_TICKET_ID, DECISION_REJECTED),
+            ("pad_repo", ("repository", " a/b "), INVALID_REPOSITORY, DECISION_REJECTED),
+        ]
+        for name, (k, val), code, dec in direct_cases:
+            with self.subTest(case=name):
+                r = admit_ticket({**self.valid_ticket, k: val})
+                self.assertEqual(r.decision, dec)
+                self.assertIn(code, r.reasons)
+        nested = [
+            ("scope", "forbidenPaths", ["x"], UNKNOWN_FIELD),
+            ("scope", "components", ["  "], INVALID_SCOPE),
+            ("route", "extra", "x", UNKNOWN_FIELD),
+            ("route", "kind", 42, INVALID_ROUTE_TYPE),
+            ("goal", "extra", "x", UNKNOWN_FIELD),
+        ]
+        for sec, k, val, code in nested:
+            with self.subTest(case=f"{sec}_{k}"):
+                doc = copy.deepcopy(self.valid_ticket)
+                doc[sec][k] = val
+                self.assertIn(code, admit_ticket(doc).reasons)
+        bad_crit = copy.deepcopy(self.valid_ticket)
+        bad_crit["successCriteria"][1] = {"id": "AC-02", "description": "ok", "extra": 1}
+        self.assertIn(UNKNOWN_FIELD, admit_ticket(bad_crit).reasons)
+
+    def test_placeholder_criteria_and_non_placeholder_mentions(self) -> None:
+        placeholders = (
+            "TBD", "  tbd  ", "do ustalenia", "Do Ustalenia", "pending", "N/A", "none",
+            "declares no bounded acceptance; owner input is required",
+        )
+        for ph in placeholders:
+            with self.subTest(placeholder=ph):
+                res = admit_ticket({**self.valid_ticket, "successCriteria": [ph]})
+                self.assertEqual((res.admitted, res.decision), (False, DECISION_NEEDS_INPUT))
+                self.assertEqual(res.reasons, (MISSING_SUCCESS_CRITERIA,))
+                self.assertFalse(res.draft_plan_allowed)
+        mixed = ["AC-01: ok", {"id": "AC-02", "description": "TBD"}]
+        self.assertIn(MISSING_SUCCESS_CRITERIA, admit_ticket(
+            {**self.valid_ticket, "successCriteria": mixed}).reasons)
+        mentions = ["AC-01: reject bare TBD values", {"id": "AC-02", "description": "TBD ok"}]
+        res_ok = admit_ticket({**self.valid_ticket, "successCriteria": mentions})
+        self.assertTrue(res_ok.admitted and res_ok.draft_plan_allowed)
+
+    def test_missing_inputs_field_validation(self) -> None:
+        item = {"field": "successCriteria", "code": MISSING_SUCCESS_CRITERIA, "owner": "o:r"}
+        res = admit_ticket({**self.valid_ticket, "missingInputs": [item]})
+        self.assertEqual((res.admitted, res.decision), (False, DECISION_NEEDS_INPUT))
+        self.assertIn(MISSING_SUCCESS_CRITERIA, res.reasons)
+        self.assertFalse(res.draft_plan_allowed)
+        bad_entries = [
+            ([{"field": "nope", "code": MISSING_SCOPE}], INVALID_MISSING_INPUTS),
+            ([{"field": "scope", "code": "UNKNOWN_CODE"}], INVALID_MISSING_INPUTS),
+            ([{"field": "scope", "code": MISSING_GOAL}], INVALID_MISSING_INPUTS),
+            ([{"field": "scope", "code": MISSING_SCOPE, "extra": "x"}], UNKNOWN_FIELD),
+            ([{"field": "scope", "code": MISSING_SCOPE, "owner": "  "}], INVALID_MISSING_INPUTS),
+            ("not-a-list", INVALID_MISSING_INPUTS), (["not-a-dict"], INVALID_MISSING_INPUTS),
+        ]
+        for bad_entry, expected in bad_entries:
+            with self.subTest(bad_entry=bad_entry):
+                r = admit_ticket({**self.valid_ticket, "missingInputs": bad_entry})
+                self.assertEqual(r.decision, DECISION_REJECTED)
+                self.assertIn(expected, r.reasons)
+
+    def test_draft_plan_allowed_and_consent_lifecycle(self) -> None:
+        now = datetime(2026, 12, 30, 8, 0, 0, tzinfo=UTC)
+        no_scope = {k: v for k, v in self.valid_ticket.items() if k != "scope"}
+        for doc in (
+            no_scope, {**no_scope, "scope": []}, {**no_scope, "scope": {"allowedPaths": []}},
+        ):
+            res = admit_ticket(doc, at=now)
+            self.assertEqual((res.admitted, res.decision), (False, DECISION_NEEDS_INPUT))
+            self.assertEqual(res.reasons, (MISSING_SCOPE,))
+            self.assertTrue(res.draft_plan_allowed and res.to_dict()["draftPlanAllowed"])
+        r_sc = admit_ticket({**no_scope, "successCriteria": []}, at=now)
+        self.assertEqual(set(r_sc.reasons), {MISSING_SCOPE, MISSING_SUCCESS_CRITERIA})
+        self.assertFalse(r_sc.draft_plan_allowed)
+        r_co = admit_ticket({**no_scope, "consent": {"status": "missing"}}, at=now)
+        self.assertEqual(set(r_co.reasons), {MISSING_SCOPE, MISSING_CONSENT})
+        self.assertFalse(r_co.draft_plan_allowed)
+        valid_c = {"status": "valid", "grantId": "g-1", "expiresAt": "2027-01-15T00:00:00Z"}
+        ok = {**self.valid_ticket, "ticketId": "PLF-7777", "revision": 2, "consent": valid_c}
+        res_adm = admit_ticket(ok, at=now)
+        self.assertTrue(res_adm.admitted and res_adm.ticket_id == "PLF-7777")
+        for consent, exp in (
+            ({"status": "expired"}, EXPIRED_CONSENT),
+            ({"status": "valid", "expiresAt": "2026-12-29T00:00:00Z"}, EXPIRED_CONSENT),
+            ({"status": "revoked"}, REVOKED_CONSENT),
+            ({"status": "valid", "expiresAt": "bad-ts"}, INVALID_CONSENT),
+        ):
+            r = admit_ticket({**ok, "consent": consent}, at=now)
+            self.assertEqual(r.decision, DECISION_REJECTED)
+            self.assertIn(exp, r.reasons)
+            self.assertFalse(r.draft_plan_allowed)
+
+    def test_schema_soundness_and_spec_reason_code_parity(self) -> None:
+        try:
+            from jsonschema import Draft202012Validator
+        except ImportError:
+            Draft202012Validator = None
+        if Draft202012Validator is not None:
+            sp = ROOT / "schemas" / "autonomous-ticket-intake.schema.json"
+            v = Draft202012Validator(json.loads(sp.read_text(encoding="utf-8")))
+            vc = {"status": "valid", "grantId": "g-42", "expiresAt": "2027-01-01T00:00:00Z"}
+            compact = {
+                "schema": COMPAT_SCHEMA, "ticketId": "PLF-4503", "repository": "semcod/planfile",
+                "route": {"executor": "semcod-planfile", "operation": "ticket_execution"},
+                "goal": "Validate", "scope": ["src/a.py"], "successCriteria": ["AC-01: ok"],
+            }
+            for doc in (self.valid_ticket, {**self.valid_ticket, "consent": vc}, compact):
+                self.assertTrue(admit_ticket(doc).admitted)
+                v.validate(doc)
+            wm = {**self.valid_ticket, "missingInputs": [{"field": "goal", "code": MISSING_GOAL}]}
+            v.validate(wm)
+            self.assertEqual(admit_ticket(wm).decision, DECISION_NEEDS_INPUT)
+        spec_text = (ROOT / "spec" / "AUTONOMY_STANDARD.md").read_text(encoding="utf-8")
+        s = spec_text.index("### 8.1 ")
+        section = spec_text[s : spec_text.index("## 9. ", s)]
+        pfx = ("MISSING_", "INVALID_", "UNSUPPORTED_", "UNBOUNDED_", "ESCAPING_",
+               "UNKNOWN_", "SYNTHETIC_", "EXPIRED_", "REVOKED_")
+        codes = [
+            getattr(intake_mod, n) for n in intake_mod.__all__
+            if n.startswith(pfx) and n != "MISSING_INPUT_FIELD_CODES"
+        ]
+        self.assertTrue(codes)
+        for code in codes:
+            self.assertIn(f"`{code}`", section)
 
 
 if __name__ == "__main__":
