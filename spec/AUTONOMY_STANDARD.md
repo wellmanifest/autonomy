@@ -244,6 +244,32 @@ unconditional authority to steer work manually and execute direct manual merges.
   with the owner-authorized follow-up while preserving `manual-owner-override`
   provenance.
 
+### 6.3 Operational and decision procedure reuse (CoTutorial default)
+
+Recurring operational and decision tasks (including DNS cutover, TLS issuance,
+Plesk/hosting deployment, registrar workflows, and host maintenance) SHOULD
+default to approved CoTutorial built-in templates and parameterized registry
+`ops-*` procedures before authoring ad-hoc shell wrappers:
+
+- **Discover and verify before writing scripts**: Query `cotutorial templates`,
+  `cotutorial registry list`, and `cotutorial decide` / `cotutorial ask` to
+  locate an existing procedure or shared routine-task profile. Generate a
+  deterministic plan with `cotutorial plan`, execute read-only preflight probes
+  with `cotutorial verify --allow-shell-probes`, pause at explicit human
+  boundaries, and validate emitted receipts with `cotutorial receipt verify`.
+- **Promote missing procedures instead of duplicating**: When no matching
+  template or registry procedure exists, classify the gap as `NEEDS_SCENARIO`
+  (aligned with `wellmanifest/loop` `LOOP-INV-008`, `wellmanifest/deployment`
+  `deploy-cotutorial-operations-default`, and `wellmanifest/plesk`
+  `PLS-OPS-001`) and capture it as a reusable parameterized registry procedure
+  with read-only probes, explicit human gates, verification, rollback, and
+  secret-free receipts rather than duplicating project-specific shell scripts.
+- **Strict authority boundary**: CoTutorial plans, probes, `cotutorial decide`
+  outputs, and `cotutorial.run-receipt/v1` receipts are epistemic and
+  operational evidence only (`grantAuthorityFromReceipt=false`). They MUST NOT
+  grant standing autonomy, human approval, secret-vault leases, or protected
+  merge authority, and MUST NOT accept raw secrets as procedure arguments.
+
 ## 7. Resource and change budgets
 
 The manifest MUST bound files, components, public interfaces, runtime
