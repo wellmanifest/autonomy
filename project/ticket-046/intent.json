@@ -1,0 +1,75 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-046",
+  "summary": "standardize cotutorial operational and decision procedures as default",
+  "workstream": "integration",
+  "classification": {
+    "kind": "SERVICE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-046/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "spec/AUTONOMY_STANDARD.md"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "6655b4b352ed33dd2aeb5c9bdbb6379b38fbb067",
+    "targetBranch": "main",
+    "outcome": "Document Section 6.3 in spec/AUTONOMY_STANDARD.md establishing CoTutorial built-in templates and parameterized registry ops-* procedures as the default operational and decision surface before ad-hoc shell wrappers, with NEEDS_SCENARIO promotion and grantAuthorityFromReceipt=false.",
+    "nonGoals": [
+      "Do not modify JSON schemas, standing-grant semantics, or autonomy_check.py validation rules.",
+      "Do not touch README.md (owned by governance workstream).",
+      "Do not change deployed runtimes or consumer pins."
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 1,
+      "maxAffectedComponents": 1,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Add normative prose in spec/AUTONOMY_STANDARD.md section 6.3 aligned with wellmanifest/loop LOOP-INV-008, wellmanifest/deployment deploy-cotutorial-operations-default, and wellmanifest/plesk PLS-OPS-001 without altering schemas or granting authority from receipts.",
+      "components": [
+        {
+          "name": "autonomy-standard-spec",
+          "paths": [
+            "spec/AUTONOMY_STANDARD.md"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the merge commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -q",
+          "PYTHONDONTWRITEBYTECODE=1 python3 src/autonomy_check.py self-test",
+          "PYTHONDONTWRITEBYTECODE=1 python3 -m compileall -q src tests"
+        ],
+        "evidence": "73 unit tests pass, autonomy_check.py self-test passes, compileall passes, and section 6.3 specifies discovery, verification, NEEDS_SCENARIO promotion, and grantAuthorityFromReceipt=false."
+      }
+    ]
+  }
+}
